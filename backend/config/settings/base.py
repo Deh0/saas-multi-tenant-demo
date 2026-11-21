@@ -3,6 +3,8 @@ from pathlib import Path
 from decouple import config
 import sys
 
+import django
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(BASE_DIR / 'apps'))
 
@@ -21,6 +23,8 @@ SHARED_APPS = [
     'django.contrib.admin',
     'django.contrib.staticfiles',
     'django.contrib.sites',  # gerencia sites para múltiplos domínios
+    'corsheaders',  # para permitir requisições de outros domínios
+
 
 # Os apps que vão para o schema publico, compartilhados entre todos os tenants
     'apps.shared.core',
@@ -30,6 +34,7 @@ SHARED_APPS = [
 
 TENANT_APPS = [
 # Os apps que vão para o schema de cada tenant, isolados entre si
+    'django.contrib.contenttypes',
     'rest_framework', # API REST do DRF
     'apps.modules.catalog',
     'apps.modules.coupons',
@@ -53,12 +58,19 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 # Configurações do Tenant
 TENANT_MODEL = "tenants.Tenant"
 TENANT_DOMAIN_MODEL = "tenants.DomainTenant"
+
+# Usuario customizado
+AUTH_USER_MODEL = "users.User"
+
 # Publico schema
 PUBLIC_SCHEMA_NAME = 'public'
 
 #  MIDDLEWARE E OUTRAS CONFIGURAÇÕES
 MIDDLEWARE = [
-    'django_tenants.middleware.main.TenantMainMiddleware', # sempre em primeiro lugar de acordo com o próprio multi-tenant
+    'django_tenants.middleware.main.TenantMainMiddleware', # Adicionar sempre no topo do middleware
+    # Serve para que cada requisição possa ser configurada para usar o esquema correto
+    # Configurações padrões do Django.
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -68,11 +80,14 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+#  Serve para que os aplicativos corretos possam ser sincronizados, dependendo do que está sendo...
+# ... sincronizado (compartilhado ou de locátorio)
 DATABASE_ROUTERS = [
     'django_tenants.routers.TenantSyncRouter',
 ]
-
+# Caminho das configurações, já que não está no mesmo diretório do manage.py
 ROOT_URLCONF = 'config.urls'
+PUBLIC_SCHEMA_URLCONF = 'config.urls_public'
 
 # páginas web
 TEMPLATES = [
@@ -83,7 +98,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.debug',
-                'django.template.context_processors.request',
+                'django.template.context_processors.request', # necessário para o django-tenants funcionar corretamente
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -120,7 +135,17 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Storage para arquivos de mídia por tenant
-DEFAULT_FILE_STORAGE = 'django.core.files.storage.TenantFileSystemStorage'
+STORAGES = {
+    "default": {
+        "BACKEND": "django_tenants.files.storage.TenantFileSystemStorage",
+    }, 
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
+
+# Cada tenant ganha uma pasta dentro de MEDIA_ROOT
+MULTITENANT_RELATIVE_MEDIA_ROOT = "%s"  
 
 # Primary Key
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -134,8 +159,12 @@ SITE_ID = 1
 # REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.BasicAuthentication",
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
         "rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly",
-        
-    ]
-        
+    ],
 }
+
+

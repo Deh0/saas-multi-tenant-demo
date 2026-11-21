@@ -1,17 +1,91 @@
+import re
+
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-class User(models.Model):
-    cpf = models.CharField(_("CPF"), max_length=14, unique=True)
+
+def validate_cpf(value):
+    """Valida o CPF pelo algoritmo dos dígitos verificadores (RF002.1)."""
+    digits = re.sub(r"\D", "", value or "")
+    if len(digits) != 11 or digits == digits[0] * 11:
+        raise ValidationError(_("CPF inválido."))
+    for i in (9, 10):
+        total = sum(int(digits[n]) * (i + 1 - n) for n in range(i))
+        check = (total * 10 % 11) % 10
+        if check != int(digits[i]):
+            raise ValidationError(_("CPF inválido."))
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def _create_user(self, email, password, **extra_fields):
+        if not email:
+            raise ValueError(_("O e-mail é obrigatório."))
+        email = self.normalize_email(email).lower()
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_user(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        return self._create_user(email, password, **extra_fields)
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superusuário precisa ter is_staff=True.")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superusuário precisa ter is_superuser=True.")
+        return self._create_user(email, password, **extra_fields)
+
+
+class User(AbstractBaseUser, PermissionsMixin):
+    # "password" e "last_login" vêm do AbstractBaseUser (senha com hash).
+    # "is_superuser", "groups" e "user_permissions" vêm do PermissionsMixin.
+    cpf = models.CharField(_("CPF"), max_length=14, unique=True, validators=[validate_cpf])
     name = models.CharField(_("Nome"), max_length=255)
     surname = models.CharField(_("Sobrenome"), max_length=255)
     email = models.EmailField(_("Email"), unique=True)
     phone_number = models.CharField(_("Número de Telefone"), max_length=20, blank=True, null=True)
     date_of_birth = models.DateField(_("Data de Nascimento"), blank=True, null=True)
-    password = models.CharField(_("Senha"), max_length=255)
     status = models.CharField(_("Status"), max_length=20, default="active")
+    is_staff = models.BooleanField(_("Acesso ao admin"), default=False)
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
+
+    objects = UserManager()
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["cpf", "name", "surname"]
+
+    @property
+    def is_active(self):
+        # O Django usa is_active para permitir ou bloquear o login.
+        return self.status == "active"
+
+    def clean(self):
+        # Roda antes de validate_unique no full_clean: normaliza para a
+        # unicidade tratar "123.456.789-09" e "12345678909" como o mesmo CPF.
+        super().clean()
+        self.cpf = re.sub(r"\D", "", self.cpf or "")
+        self.email = (self.email or "").lower()
+
+    def save(self, *args, **kwargs):
+        self.cpf = re.sub(r"\D", "", self.cpf or "")
+        self.email = (self.email or "").lower()
+        super().save(*args, **kwargs)
+
+    def get_full_name(self):
+        return f"{self.name} {self.surname}".strip()
+
+    def get_short_name(self):
+        return self.name
 
     def __str__(self):
         return self.email
