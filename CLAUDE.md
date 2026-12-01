@@ -1,0 +1,78 @@
+# CLAUDE.md
+
+## Idioma
+
+Sempre responda em **português do Brasil**, mesmo quando o código, os erros ou os logs estiverem em inglês.
+Comentários no código, mensagens de commit e documentação também devem ser escritos em português.
+
+## Sobre o projeto
+
+Plataforma SaaS **multi-tenant** didática: vende planos de **e-commerce + ERP** para várias empresas, com cada empresa (tenant) isolada em seu próprio schema do PostgreSQL.
+É a versão demo pública de um projeto real, criada para ensinar Django multi-tenant, engenharia de requisitos, UML e modelagem de dados.
+Por isso, explique as decisões técnicas de forma clara e didática.
+
+## Stack
+
+- **Backend:** Python 3.11+, Django 4.2, Django REST Framework, django-tenants, python-decouple
+- **Banco:** PostgreSQL (engine `django_tenants.postgresql_backend`), um schema por tenant
+- **Frontend:** React 19 + TypeScript (Create React App / `react-scripts`), separado do Django e consumindo a API REST
+- **Infra:** Docker + Docker Compose, Digital Ocean
+- **Integrações externas:** Mercado Pago, Focus NF-e, Correios (entre outras em `backend/apps/integrations/`)
+
+## Estrutura
+
+```
+backend/
+  config/settings/      base.py, development.py, production.py, test.py
+  apps/shared/          apps do schema público (core, tenants, users)
+  apps/modules/         apps de cada tenant (catalog, orders, inventory, nfe, payments...)
+  apps/integrations/    integrações com serviços externos
+  apps/management/      ERP
+  api/v1/               rotas e views da API REST versionada
+  requirements/         base.txt, development.txt, production.txt
+frontend/
+  src/                  App React (src/services/api.ts faz as chamadas à API)
+docs/
+  geral/, ecommerce/, erp/   requisitos, casos de uso, diagramas e modelagem
+```
+
+## Regras do multi-tenant (importante)
+
+- `SHARED_APPS` (em `backend/config/settings/base.py`) vão para o schema **public**. `TENANT_APPS` são criados em **cada** schema de tenant.
+- Ao criar um app novo, decida conscientemente se ele é compartilhado ou por tenant e registre-o na lista certa.
+- `TENANT_MODEL = "tenants.Tenant"` e `TENANT_DOMAIN_MODEL = "tenants.DomainTenant"`.
+- `TenantMainMiddleware` deve continuar sendo o **primeiro** middleware.
+- Migrações: use `python manage.py migrate_schemas` (`--shared` para o schema público), e não o `migrate` comum.
+- Nunca escreva código que permita um tenant acessar dados de outro.
+
+## Comandos úteis (rodar dentro de `backend/`)
+
+```bash
+pip install -r requirements/development.txt -r requirements/base.txt
+python manage.py migrate_schemas --shared
+python manage.py migrate_schemas
+python manage.py runserver
+pytest
+black . && isort . && flake8
+```
+
+Frontend (dentro de `frontend/`):
+
+```bash
+npm install
+npm start
+npm test
+```
+
+## Configuração
+
+- Segredos e configs vêm de variáveis de ambiente via `python-decouple` (ex.: `SECRET_KEY`, `DJANGO_SETTINGS_MODULE`).
+- O settings padrão é `config.settings.development`.
+- **Nunca** commite `.env`, senhas ou chaves de API.
+
+## Convenções
+
+- Python formatado com **black** e **isort**, verificado com **flake8**.
+- Endpoints novos ficam em `backend/api/v1/<modulo>/` (com `views.py` e `urls.py`).
+- Ao alterar models, gere as migrações do app correspondente.
+- Mantenha a documentação em `docs/` coerente com mudanças nos requisitos ou na modelagem.
