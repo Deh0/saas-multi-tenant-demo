@@ -1,21 +1,71 @@
+from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-class User(models.Model):
+class UserManager(BaseUserManager):
+    """Gerenciador que usa o e-mail como login, em vez do username padrão do Django."""
+
+    use_in_migrations = True
+
+    def _create_user(self, email, password, **extra_fields):
+        if not email:
+            raise ValueError("O e-mail é obrigatório.")
+        email = self.normalize_email(email)
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)  # salva a senha criptografada (hash), nunca em texto puro
+        user.save(using=self._db)
+        return user
+
+    def create_user(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        return self._create_user(email, password, **extra_fields)
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        if extra_fields.get("is_staff") is not True or extra_fields.get("is_superuser") is not True:
+            raise ValueError("O superusuário precisa ter is_staff=True e is_superuser=True.")
+        return self._create_user(email, password, **extra_fields)
+
+
+class User(AbstractUser):
+    """Usuário do sistema, baseado no usuário do Django.
+
+    Herdar de AbstractUser traz senha com hash, is_active, is_staff, permissões e
+    integração com o admin e com a autenticação (sessão e JWT).
+    O login é feito pelo e-mail, então removemos os campos username, first_name e
+    last_name do AbstractUser e usamos os nossos campos name e surname.
+    """
+
+    username = None
+    first_name = None
+    last_name = None
+
     cpf = models.CharField(_("CPF"), max_length=14, unique=True)
     name = models.CharField(_("Nome"), max_length=255)
     surname = models.CharField(_("Sobrenome"), max_length=255)
     email = models.EmailField(_("Email"), unique=True)
     phone_number = models.CharField(_("Número de Telefone"), max_length=20, blank=True, null=True)
     date_of_birth = models.DateField(_("Data de Nascimento"), blank=True, null=True)
-    password = models.CharField(_("Senha"), max_length=255)
     status = models.CharField(_("Status"), max_length=20, default="active")
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
 
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["cpf", "name", "surname"]
+
+    objects = UserManager()
+
     def __str__(self):
         return self.email
-    
+
+    def get_full_name(self):
+        return f"{self.name} {self.surname}".strip()
+
+    def get_short_name(self):
+        return self.name
+
 class Address(models.Model): 
     user = models.ForeignKey(
         User, 

@@ -1,25 +1,13 @@
-from django.contrib.auth.models import User
 from django.urls import include, path
-from rest_framework import permissions, routers, serializers, viewsets
+from rest_framework import routers
 
-
-class UserSerializer(serializers.HyperlinkedModelSerializer):
-    class Meta:
-        model = User
-        fields = ['url', 'username', 'email', 'is_staff']
-
-
-class UserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.all()
-    serializer_class = UserSerializer
-    # Só administradores podem listar/editar usuários.
-    permission_classes = [permissions.IsAdminUser]
-
+from api.v1.users.views import UserViewSet
 
 router = routers.DefaultRouter()
 router.register(r'users', UserViewSet)
 
 urlpatterns = [
     path('', include(router.urls)),
+    path('auth/', include('api.v1.users.urls')),
     path('catalog/', include('api.v1.catalog.urls')),
 ]

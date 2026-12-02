@@ -31,6 +31,7 @@ SHARED_APPS = [
 TENANT_APPS = [
 # Os apps que vão para o schema de cada tenant, isolados entre si
     'rest_framework', # API REST do DRF
+    'rest_framework_simplejwt',  # login com JWT (registrado para carregar as traduções)
     'apps.modules.catalog',
     'apps.modules.coupons',
     'apps.modules.crm',
@@ -139,10 +140,28 @@ REST_FRAMEWORK = {
     ]
         
 }
+# Usuário personalizado (login por e-mail), definido em apps/shared/users/models.py
+AUTH_USER_MODEL = 'users.User'
+
 # Django REST Framework
 REST_FRAMEWORK = {
+    # O frontend React se autentica com JWT. A sessão continua funcionando para o admin
+    # e para a API navegável do DRF.
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
     # Por padrão qualquer pessoa pode ler, mas só usuários autenticados podem alterar dados.
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
+}
+
+# JWT (djangorestframework-simplejwt)
+from datetime import timedelta  # noqa: E402
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  # token curto, usado em cada requisição
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }
