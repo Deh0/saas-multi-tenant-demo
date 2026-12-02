@@ -1,0 +1,59 @@
+# Ambiente de DESENVOLVIMENTO: Django + PostgreSQL.
+#
+# Para subir (rodar a partir da pasta backend/):
+#   docker compose -f docker/docker-compose-backend.yml up --build
+#
+# Na primeira vez, crie o tenant público e uma loja (em outro terminal):
+#   docker compose -f docker/docker-compose-backend.yml exec backend python manage.py criar_tenant --publico --nome "Plataforma" --email contato@plataforma.com --dominio localhost
+#   docker compose -f docker/docker-compose-backend.yml exec backend python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com --dominio lojax.localhost
+#
+# ATENÇÃO: as senhas abaixo são só para desenvolvimento local. Nunca use em produção.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: saas
+      POSTGRES_USER: saas
+      POSTGRES_PASSWORD: saas
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Só libera o backend quando o banco estiver pronto para receber conexões
+      test: ["CMD-SHELL", "pg_isready -U saas -d saas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      SECRET_KEY: chave-apenas-para-desenvolvimento
+      DEBUG: "True"
+      ALLOWED_HOSTS: "*"
+      DB_NAME: saas
+      DB_USER: saas
+      DB_PASSWORD: saas
+      DB_HOST: db
+      DB_PORT: "5432"
+    # Aplica as migrações (schema público e de todos os tenants) e sobe o servidor
+    command: >
+      sh -c "python manage.py migrate_schemas --shared &&
+             python manage.py migrate_schemas &&
+             python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Monta o código dentro do container: ao salvar um arquivo, o servidor recarrega sozinho
+      - ..:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

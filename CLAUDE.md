@@ -51,10 +51,21 @@ docs/
 pip install -r requirements/development.txt -r requirements/base.txt
 python manage.py migrate_schemas --shared
 python manage.py migrate_schemas
+python manage.py criar_tenant --publico --nome "Plataforma" --email contato@plataforma.com --dominio localhost
+python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com --dominio lojax.localhost
 python manage.py runserver
 pytest
 black . && isort . && flake8
 ```
+
+Com Docker (Django + PostgreSQL), também dentro de `backend/`:
+
+```bash
+docker compose -f docker/docker-compose-backend.yml up --build
+```
+
+Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `Authorization: Bearer <access>`.
+O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
 
 Frontend (dentro de `frontend/`):
 
