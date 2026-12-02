@@ -139,3 +139,10 @@ REST_FRAMEWORK = {
     ]
         
 }
+# Django REST Framework
+REST_FRAMEWORK = {
+    # Por padrão qualquer pessoa pode ler, mas só usuários autenticados podem alterar dados.
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+    ],
+}
