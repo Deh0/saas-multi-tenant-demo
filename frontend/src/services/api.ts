@@ -1,8 +1,160 @@
-// No Create React App, só variáveis que começam com REACT_APP_ chegam ao navegador.
-// Defina no arquivo frontend/.env, por exemplo: REACT_APP_API_URL=http://lojax.localhost:8000
-const API_URL = process.env.REACT_APP_API_URL;
+// Comunicação com a API REST do Django.
+//
+// Multi-tenant: a loja é identificada pelo DOMÍNIO acessado. Por isso, por padrão,
+// a API é chamada no mesmo host em que o site está aberto:
+//   - desenvolvimento: site em http://lojax.localhost:3000 -> API em http://lojax.localhost:8000
+//   - produção (nginx): site e API no mesmo domínio -> defina REACT_APP_API_URL="" (vazio)
+// Também é possível fixar a URL no arquivo frontend/.env: REACT_APP_API_URL=http://lojax.localhost:8000
 
-export async function getProducts() {
-  const response = await fetch(`${API_URL}/api/v1/catalog/products/`);
-  return response.json();
+import { Cart, Category, Order, Paginated, Product, Stock, User } from '../types';
+
+export const API_URL =
+  process.env.REACT_APP_API_URL ?? `${window.location.protocol}//${window.location.hostname}:8000`;
+
+// ------------------------------------------------------------------ tokens JWT
+// Guardamos os tokens no localStorage, por simplicidade no MVP.
+// Obs.: em produção, considere cookies httpOnly, que ficam protegidos contra XSS.
+
+const ACCESS_KEY = 'access_token';
+const REFRESH_KEY = 'refresh_token';
+
+export const tokens = {
+  get access() {
+    return localStorage.getItem(ACCESS_KEY);
+  },
+  get refresh() {
+    return localStorage.getItem(REFRESH_KEY);
+  },
+  save(access: string, refresh?: string) {
+    localStorage.setItem(ACCESS_KEY, access);
+    if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+  },
+  clear() {
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+  },
+};
+
+// ------------------------------------------------------------------ requisições
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public data: unknown,
+  ) {
+    super(ApiError.mensagem(data) || `Erro ${status}`);
+  }
+
+  // Transforma a resposta de erro do Django REST Framework em uma mensagem legível.
+  // Ex.: {"detail": "..."} ou {"password": ["Esta senha é muito curta."]}
+  static mensagem(data: unknown): string {
+    if (!data || typeof data !== 'object') return '';
+    const obj = data as Record<string, unknown>;
+    if (typeof obj.detail === 'string') return obj.detail;
+    return Object.entries(obj)
+      .map(([campo, erros]) => `${campo}: ${Array.isArray(erros) ? erros.join(' ') : String(erros)}`)
+      .join('\n');
+  }
 }
+
+async function renovarToken(): Promise<boolean> {
+  const refresh = tokens.refresh;
+  if (!refresh) return false;
+  const resposta = await fetch(`${API_URL}/api/v1/auth/token/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  });
+  if (!resposta.ok) {
+    tokens.clear();
+    return false;
+  }
+  const dados = await resposta.json();
+  tokens.save(dados.access);
+  return true;
+}
+
+export async function request<T>(caminho: string, opcoes: RequestInit = {}, tentarRenovar = true): Promise<T> {
+  const headers = new Headers(opcoes.headers);
+  if (opcoes.body) headers.set('Content-Type', 'application/json');
+  if (tokens.access) headers.set('Authorization', `Bearer ${tokens.access}`);
+
+  const resposta = await fetch(`${API_URL}${caminho}`, { ...opcoes, headers });
+
+  // O access token dura pouco (30 min). Se expirou, renovamos com o refresh e repetimos.
+  if (resposta.status === 401 && tentarRenovar && tokens.refresh) {
+    if (await renovarToken()) return request<T>(caminho, opcoes, false);
+  }
+
+  const texto = await resposta.text();
+  const dados = texto ? JSON.parse(texto) : null;
+  if (!resposta.ok) throw new ApiError(resposta.status, dados);
+  return dados as T;
+}
+
+const post = <T>(caminho: string, corpo?: unknown) =>
+  request<T>(caminho, { method: 'POST', body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+const patch = <T>(caminho: string, corpo: unknown) =>
+  request<T>(caminho, { method: 'PATCH', body: JSON.stringify(corpo) });
+const del = <T>(caminho: string) => request<T>(caminho, { method: 'DELETE' });
+
+function query(params: Record<string, string | number | undefined>) {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([chave, valor]) => {
+    if (valor !== undefined && valor !== '') qs.set(chave, String(valor));
+  });
+  const texto = qs.toString();
+  return texto ? `?${texto}` : '';
+}
+
+// ------------------------------------------------------------------ endpoints
+
+export const authApi = {
+  async login(email: string, password: string) {
+    const dados = await post<{ access: string; refresh: string }>('/api/v1/auth/token/', { email, password });
+    tokens.save(dados.access, dados.refresh);
+  },
+  register: (dados: { email: string; password: string; name: string; surname: string; cpf: string }) =>
+    post<User>('/api/v1/auth/register/', dados),
+  me: () => request<User>('/api/v1/auth/me/'),
+};
+
+export const catalogApi = {
+  products: (params: { search?: string; category?: number | string; page?: number } = {}) =>
+    request<Paginated<Product>>(`/api/v1/catalog/products/${query(params)}`),
+  createProduct: (dados: Partial<Product>) => post<Product>('/api/v1/catalog/products/', dados),
+  updateProduct: (id: number, dados: Partial<Product>) => patch<Product>(`/api/v1/catalog/products/${id}/`, dados),
+  categories: () => request<Paginated<Category>>('/api/v1/catalog/categories/'),
+  createCategory: (name: string) => post<Category>('/api/v1/catalog/categories/', { name }),
+};
+
+export const inventoryApi = {
+  stocks: () => request<Paginated<Stock>>('/api/v1/inventory/stocks/'),
+  move: (dados: { product: number; movement_type: 'entry' | 'exit' | 'adjustment'; quantity: number; reason?: string }) =>
+    post<Stock>('/api/v1/inventory/stocks/move/', dados),
+};
+
+export const cartApi = {
+  get: () => request<Cart>('/api/v1/orders/cart/'),
+  add: (product: number, quantity = 1) => post<Cart>('/api/v1/orders/cart/items/', { product, quantity }),
+  update: (itemId: number, quantity: number) => patch<Cart>(`/api/v1/orders/cart/items/${itemId}/`, { quantity }),
+  remove: (itemId: number) => del<Cart>(`/api/v1/orders/cart/items/${itemId}/`),
+  checkout: () => post<Order>('/api/v1/orders/cart/checkout/'),
+};
+
+export const ordersApi = {
+  list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
+  cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
+  markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+};
+
+// ------------------------------------------------------------------ formatação
+
+export const formatarPreco = (valor: string | number) =>
+  Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export const STATUS_PEDIDO: Record<string, string> = {
+  awaiting_payment: 'Aguardando pagamento',
+  paid: 'Pago',
+  cancelled: 'Cancelado',
+};

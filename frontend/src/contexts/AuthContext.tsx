@@ -1,0 +1,49 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+
+import { authApi, tokens } from '../services/api';
+import { User } from '../types';
+
+interface AuthContextValue {
+  user: User | null;
+  carregando: boolean;
+  login: (email: string, senha: string) => Promise<void>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  // Ao abrir o site, se já houver um token salvo, buscamos quem é o usuário.
+  useEffect(() => {
+    if (!tokens.access) {
+      setCarregando(false);
+      return;
+    }
+    authApi
+      .me()
+      .then(setUser)
+      .catch(() => tokens.clear())
+      .finally(() => setCarregando(false));
+  }, []);
+
+  const login = useCallback(async (email: string, senha: string) => {
+    await authApi.login(email, senha);
+    setUser(await authApi.me());
+  }, []);
+
+  const logout = useCallback(() => {
+    tokens.clear();
+    setUser(null);
+  }, []);
+
+  return <AuthContext.Provider value={{ user, carregando, login, logout }}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const contexto = useContext(AuthContext);
+  if (!contexto) throw new Error('useAuth precisa estar dentro de <AuthProvider>');
+  return contexto;
+}

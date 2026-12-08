@@ -31,6 +31,7 @@ SHARED_APPS = [
 TENANT_APPS = [
 # Os apps que vão para o schema de cada tenant, isolados entre si
     'rest_framework', # API REST do DRF
+    'corsheaders',  # libera chamadas do frontend React em outra origem (porta 3000 em dev)
     'rest_framework_simplejwt',  # login com JWT (registrado para carregar as traduções)
     'apps.modules.catalog',
     'apps.modules.coupons',
@@ -60,6 +61,7 @@ PUBLIC_SCHEMA_NAME = 'public'
 #  MIDDLEWARE E OUTRAS CONFIGURAÇÕES
 MIDDLEWARE = [
     'django_tenants.middleware.main.TenantMainMiddleware', # sempre em primeiro lugar de acordo com o próprio multi-tenant
+    'corsheaders.middleware.CorsMiddleware',  # deve vir antes do CommonMiddleware
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -168,3 +170,8 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+# CORS: quais origens (sites) podem chamar a API pelo navegador.
+# Em produção o frontend e a API ficam no mesmo domínio (via nginx), então nada é liberado.
+# Em desenvolvimento, o development.py libera o React em http://<loja>.localhost:3000.
+CORS_ALLOWED_ORIGIN_REGEXES = []

@@ -22,3 +22,6 @@ DATABASE_ROUTERS = [
 #     'EMAIL_BACKEND',
 #     default='django.core.mail.backends.console.EmailBackend'
 # )
+
+# Libera o frontend React rodando em http://localhost:3000 ou http://<loja>.localhost:3000
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://([a-z0-9-]+\.)?localhost:3000$"]

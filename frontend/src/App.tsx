@@ -1,26 +1,35 @@
-import React from 'react';
-import logo from './logo.svg';
-import './App.css';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
-function App() {
+import './App.css';
+import Layout from './components/Layout';
+import { AuthProvider } from './contexts/AuthContext';
+import { CartProvider } from './contexts/CartContext';
+import Cadastro from './pages/Cadastro';
+import Carrinho from './pages/Carrinho';
+import Login from './pages/Login';
+import MeusPedidos from './pages/MeusPedidos';
+import Painel from './pages/Painel';
+import Vitrine from './pages/Vitrine';
+
+export default function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.tsx</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <AuthProvider>
+      <CartProvider>
+        {/* future: já adota o comportamento da v7 do React Router, facilitando a atualização */}
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Vitrine />} />
+              <Route path="login" element={<Login />} />
+              <Route path="cadastro" element={<Cadastro />} />
+              <Route path="carrinho" element={<Carrinho />} />
+              <Route path="pedidos" element={<MeusPedidos />} />
+              <Route path="painel" element={<Painel />} />
+              <Route path="*" element={<p>Página não encontrada.</p>} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </CartProvider>
+    </AuthProvider>
   );
 }
-
-export default App;
