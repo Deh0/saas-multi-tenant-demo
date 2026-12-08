@@ -1,0 +1,103 @@
+from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.modules.orders import services
+from apps.modules.orders.models import Order
+from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
+
+from .serializers import AddItemSerializer, CartSerializer, ChangeQuantitySerializer, OrderSerializer
+
+
+def erro(mensagem):
+    return Response({"detail": mensagem}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CartViewSet(viewsets.ViewSet):
+    """Carrinho do usuário logado, na loja acessada.
+
+    GET    /api/v1/orders/cart/                  -> ver o carrinho
+    POST   /api/v1/orders/cart/items/            -> adicionar {product, quantity}
+    PATCH  /api/v1/orders/cart/items/{id}/       -> alterar {quantity}
+    DELETE /api/v1/orders/cart/items/{id}/       -> remover
+    POST   /api/v1/orders/cart/checkout/         -> finalizar a compra (gera o pedido)
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def carrinho(self, request):
+        return CartSerializer(services.obter_carrinho(request.user)).data
+
+    def list(self, request):
+        return Response(self.carrinho(request))
+
+    @action(detail=False, methods=["post"], url_path="items")
+    def add_item(self, request):
+        entrada = AddItemSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            services.adicionar_item(request.user, entrada.validated_data["product"], entrada.validated_data["quantity"])
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(self.carrinho(request), status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["patch", "delete"], url_path=r"items/(?P<item_id>\d+)")
+    def item(self, request, item_id=None):
+        # Busca o item só dentro do carrinho do próprio usuário (ninguém mexe no carrinho alheio).
+        item = services.obter_carrinho(request.user).items.filter(pk=item_id).first()
+        if item is None:
+            return Response({"detail": "Item não encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == "DELETE":
+            item.delete()
+            return Response(self.carrinho(request))
+        entrada = ChangeQuantitySerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            services.alterar_quantidade(item, entrada.validated_data["quantity"])
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(self.carrinho(request))
+
+    @action(detail=False, methods=["post"])
+    def checkout(self, request):
+        try:
+            order = services.finalizar_compra(request.user)
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Pedidos.
+
+    - Cliente: vê apenas os próprios pedidos e pode cancelar enquanto aguardam pagamento.
+    - Equipe da loja: vê todos os pedidos da loja e confirma pagamentos.
+    Filtro: ?status=awaiting_payment|paid|cancelled
+    """
+
+    serializer_class = OrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Order.objects.select_related("user").prefetch_related("items", "history").order_by("-created_at")
+        if not is_tenant_staff(self.request.user, self.request.tenant):
+            qs = qs.filter(user=self.request.user)
+        if self.request.query_params.get("status"):
+            qs = qs.filter(status=self.request.query_params["status"])
+        return qs
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        try:
+            order = services.cancelar_pedido(self.get_object(), user=request.user)
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(OrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="mark-paid", permission_classes=[IsTenantStaff])
+    def mark_paid(self, request, pk=None):
+        try:
+            order = services.marcar_como_pago(self.get_object(), user=request.user)
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(OrderSerializer(order).data)
