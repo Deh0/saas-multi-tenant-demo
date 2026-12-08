@@ -7,14 +7,20 @@ Exemplos:
 
     # Uma loja cliente
     python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com --dominio lojax.localhost
+
+    # Loja + usuário dono (master), que pode acessar o painel do lojista
+    python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com --dominio lojax.localhost \
+        --admin-email dono@lojax.com --admin-senha "uma-senha-forte" --admin-cpf 00000000000
 """
 
 import re
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
 
 from apps.shared.tenants.models import DomainTenant, Plan, Tenant
+from apps.shared.users.models import UserMaster
 
 SCHEMA_VALIDO = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 
@@ -36,6 +42,10 @@ class Command(BaseCommand):
             action="store_true",
             help="Cria o tenant público (schema 'public'), usado pela própria plataforma.",
         )
+        parser.add_argument("--admin-email", help="E-mail do dono da loja (cria o usuário, se não existir).")
+        parser.add_argument("--admin-senha", help="Senha do dono da loja (obrigatória se o usuário for novo).")
+        parser.add_argument("--admin-cpf", help="CPF do dono da loja (obrigatório se o usuário for novo).")
+        parser.add_argument("--admin-nome", default="Dono", help="Nome do dono da loja.")
 
     def handle(self, *args, **opts):
         schema = "public" if opts["publico"] else (opts["schema"] or slugify(opts["nome"]).replace("-", "_"))
@@ -60,6 +70,20 @@ class Command(BaseCommand):
                 "--email contato@plataforma.com --dominio localhost"
             )
 
+        User = get_user_model()
+        admin_user = None
+        if opts["admin_email"]:
+            if opts["publico"]:
+                raise CommandError("O tenant público não tem dono de loja; remova --admin-email.")
+            admin_user = User.objects.filter(email=opts["admin_email"]).first()
+            if admin_user is None and not (opts["admin_senha"] and opts["admin_cpf"]):
+                raise CommandError("Para criar o dono da loja, informe também --admin-senha e --admin-cpf.")
+            if admin_user is not None and UserMaster.objects.filter(user=admin_user).exists():
+                # UserMaster.user é OneToOne: cada usuário pode ser master de uma única loja.
+                raise CommandError(f"O usuário '{admin_user.email}' já é dono de outra loja.")
+            if admin_user is None and User.objects.filter(cpf=opts["admin_cpf"]).exists():
+                raise CommandError(f"Já existe um usuário com o CPF '{opts['admin_cpf']}'.")
+
         plano = None
         if opts["plano"]:
             plano = Plan.objects.filter(name=opts["plano"]).first()
@@ -76,5 +100,26 @@ class Command(BaseCommand):
         tenant.save()  # cria o schema e aplica as migrações dos TENANT_APPS
 
         DomainTenant.objects.create(domain=dominio, tenant=tenant, is_main=True)
+
+        if opts["admin_email"]:
+            if admin_user is None:
+                admin_user = User.objects.create_user(
+                    email=opts["admin_email"],
+                    password=opts["admin_senha"],
+                    cpf=opts["admin_cpf"],
+                    name=opts["admin_nome"],
+                    surname=opts["nome"],
+                )
+            UserMaster.objects.create(
+                user=admin_user,
+                tenant=tenant,
+                master_type="primary",
+                is_primary=True,
+                can_manage_billing=True,
+                can_manage_users=True,
+                can_manage_domains=True,
+                can_manage_contracts=True,
+            )
+            self.stdout.write(f"Dono da loja: {admin_user.email}")
 
         self.stdout.write(self.style.SUCCESS(f"Pronto! Acesse em: http://{dominio}:8000/"))

@@ -18,8 +18,11 @@ class UserAdmin(BaseUserAdmin):
         (_("Datas"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (
-        (None, {
-            "classes": ("wide",),
-            "fields": ("email", "name", "surname", "cpf", "password1", "password2"),
-        }),
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": ("email", "name", "surname", "cpf", "password1", "password2"),
+            },
+        ),
     )

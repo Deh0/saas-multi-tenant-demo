@@ -1,8 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import permissions, viewsets
-from rest_framework.generics import RetrieveAPIView
+from rest_framework.generics import CreateAPIView, RetrieveAPIView
 
-from .serializers import UserSerializer
+from .serializers import RegisterSerializer, UserSerializer
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -21,3 +21,11 @@ class MeView(RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class RegisterView(CreateAPIView):
+    """Cadastro de cliente. Aberto ao público; depois o cliente faz login em /auth/token/."""
+
+    serializer_class = RegisterSerializer
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []  # cadastro não usa sessão/JWT (evita exigir CSRF)

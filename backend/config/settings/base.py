@@ -8,7 +8,7 @@ sys.path.insert(0, str(BASE_DIR / 'apps'))
 
 # Nunca deve ser commitada no repositório
 # deve ser utilizada uma senha para dev e outra para prod
-SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config('SECRET_KEY', default=None)  # o Django recusa iniciar se ficar vazia
 
 #  Multi-tenant configurações
 SHARED_APPS = [ 
@@ -155,6 +155,9 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
+    # Listagens paginadas: a resposta vem como {"count", "next", "previous", "results"}
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
 }
 
 # JWT (djangorestframework-simplejwt)
