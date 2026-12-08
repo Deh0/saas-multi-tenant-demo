@@ -1,29 +1,59 @@
-from .base import *
-import os
+# Configurações de PRODUÇÃO.
+# Todos os valores sensíveis vêm de variáveis de ambiente (veja docs/deploy.md).
+from decouple import Csv, config
+
+from .base import *  # noqa: F401,F403
+from .base import MIDDLEWARE, STORAGES
 
 DEBUG = False
 
-SECRET_KEY = os.environ.get('SECRET_KEY')
+SECRET_KEY = config("SECRET_KEY")  # obrigatório: o Django não sobe sem ela
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '').split(',')
+# Ex.: ALLOWED_HOSTS=.minhaplataforma.com.br  (o ponto inicial libera todos os subdomínios = lojas)
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", cast=Csv())
+
+# Necessário para o admin aceitar formulários via HTTPS. Ex.: https://*.minhaplataforma.com.br
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django_tenants.postgresql_backend',
-        'NAME': config('DB_NAME'),
-        'USER': config('DB_USER'),
-        'PASSWORD': config('DB_PASSWORD'),
-        'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT', default='5432')
+    "default": {
+        "ENGINE": "django_tenants.postgresql_backend",
+        "NAME": config("DB_NAME"),
+        "USER": config("DB_USER"),
+        "PASSWORD": config("DB_PASSWORD"),
+        "HOST": config("DB_HOST"),
+        "PORT": config("DB_PORT", default="5432"),
     }
 }
 
-STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressManifestStaticFilesStorage'
+# Arquivos estáticos servidos pelo próprio Django com o whitenoise (comprimidos e com cache).
+# O middleware precisa vir logo depois do SecurityMiddleware.
+MIDDLEWARE = list(MIDDLEWARE)
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1, "whitenoise.middleware.WhiteNoiseMiddleware"
+)
+STORAGES = {
+    **STORAGES,
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 
-SECURE_SSL_REDIRECT = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_BROWSER_XSS_FILTER = True
-SECURE_CONTENT_TYPE_NOSNIFF = True 
+# HTTPS: o nginx recebe a conexão segura e repassa ao Django. Este cabeçalho informa ao
+# Django que a requisição original era HTTPS (sem isso, o redirecionamento entra em loop).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
+SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
+
+# Erros aparecem nos logs do container (docker compose logs backend)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
+# HSTS: faz o navegador usar sempre HTTPS. Ative (ex.: 31536000 = 1 ano) só depois de
+# confirmar que o HTTPS funciona em todos os subdomínios, pois é difícil desfazer.
+SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)

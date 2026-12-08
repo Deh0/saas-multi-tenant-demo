@@ -1,0 +1,30 @@
+# Imagem do backend para PRODUÇÃO (gunicorn + whitenoise).
+# Build a partir da pasta backend/ (veja o docker-compose.prod.yml na raiz do projeto).
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DJANGO_SETTINGS_MODULE=config.settings.production
+
+WORKDIR /app
+
+COPY requirements/ requirements/
+RUN pip install -r requirements/production.txt
+
+COPY . .
+
+# Junta os arquivos estáticos (admin, DRF) em /app/staticfiles. Os valores abaixo são
+# fictícios: o collectstatic não acessa o banco, só precisa que o settings carregue.
+RUN SECRET_KEY=apenas-para-o-build ALLOWED_HOSTS=localhost \
+    DB_NAME=x DB_USER=x DB_PASSWORD=x DB_HOST=x \
+    python manage.py collectstatic --noinput
+
+# Roda sem privilégios de root (boa prática de segurança)
+RUN useradd --create-home app && mkdir -p /app/media && chown -R app /app/media
+USER app
+
+EXPOSE 8000
+
+# Aplica as migrações (schema público e de todas as lojas) e sobe o gunicorn
+CMD ["sh", "-c", "python manage.py migrate_schemas --shared && python manage.py migrate_schemas && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"]

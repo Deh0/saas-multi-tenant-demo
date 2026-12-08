@@ -122,4 +122,4 @@ class Command(BaseCommand):
             )
             self.stdout.write(f"Dono da loja: {admin_user.email}")
 
-        self.stdout.write(self.style.SUCCESS(f"Pronto! Acesse em: http://{dominio}:8000/"))
+        self.stdout.write(self.style.SUCCESS(f"Pronto! Loja disponível no domínio: {dominio}"))

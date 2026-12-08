@@ -44,6 +44,9 @@ docs/
 - `TenantMainMiddleware` deve continuar sendo o **primeiro** middleware.
 - Migrações: use `python manage.py migrate_schemas` (`--shared` para o schema público), e não o `migrate` comum.
 - Nunca escreva código que permita um tenant acessar dados de outro.
+- Rotas: `config/urls.py` são as das lojas; `config/urls_public.py`, as do domínio público (`PUBLIC_SCHEMA_URLCONF`). APIs de loja não podem ir para as rotas públicas.
+- Usuários ficam no schema público (compartilhados entre lojas). Para alterar dados de uma loja, use as permissões de `apps/shared/core/permissions.py` (`IsTenantStaff`, `IsTenantStaffOrReadOnly`), que exigem `UserMaster`/`Employee` daquela loja. Estar logado não basta.
+- Regras de negócio ficam em `services.py` (ex.: `apps/modules/inventory/services.py`, `apps/modules/orders/services.py`), não nas views.
 
 ## Comandos úteis (rodar dentro de `backend/`)
 
@@ -58,6 +61,8 @@ pytest
 black . && isort . && flake8
 ```
 
+Testes: `pytest` usa `config/settings/test.py` e um PostgreSQL real. Testes de API herdam de `LojaTestCase` (`apps/shared/core/testing.py`), que cria uma loja de teste com schema próprio.
+
 Com Docker (Django + PostgreSQL), também dentro de `backend/`:
 
 ```bash
@@ -66,6 +71,8 @@ docker compose -f docker/docker-compose-backend.yml up --build
 
 Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `Authorization: Bearer <access>`.
 O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
+
+Produção: `docker-compose.prod.yml` na raiz (PostgreSQL + gunicorn + nginx com o React compilado). Guia em `docs/deploy.md`.
 
 Frontend (dentro de `frontend/`):
 

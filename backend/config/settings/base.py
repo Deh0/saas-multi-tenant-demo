@@ -75,7 +75,8 @@ DATABASE_ROUTERS = [
     'django_tenants.routers.TenantSyncRouter',
 ]
 
-ROOT_URLCONF = 'config.urls'
+ROOT_URLCONF = 'config.urls'  # rotas das lojas
+PUBLIC_SCHEMA_URLCONF = 'config.urls_public'  # rotas do domínio público (plataforma)
 
 # páginas web
 TEMPLATES = [
@@ -112,18 +113,20 @@ USE_I18N = True
 USE_TZ = True
 
 # Arquivos estáticos e mídia
-STATIC_URL = '/static/'
+STATIC_URL = '/django-static/'  # não usa /static/, que é do React compilado (em produção, mesmo domínio)
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-
-# para produção
-# STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Storage para arquivos de mídia por tenant
-DEFAULT_FILE_STORAGE = 'django.core.files.storage.TenantFileSystemStorage'
+# Onde os arquivos são guardados (formato STORAGES, do Django 4.2+).
+# - default: uploads (mídia), separados em uma pasta por tenant pelo django-tenants
+# - staticfiles: CSS/JS do admin e do DRF (em produção, o whitenoise; veja production.py)
+STORAGES = {
+    'default': {'BACKEND': 'django_tenants.files.storage.TenantFileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 
 # Primary Key
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

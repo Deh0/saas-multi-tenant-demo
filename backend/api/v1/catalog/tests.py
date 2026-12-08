@@ -99,3 +99,11 @@ class CategoriaAPITests(LojaTestCase):
 
         lista = self.cliente_api().get("/api/v1/catalog/categories/")
         self.assertEqual([c["name"] for c in lista.data["results"]], ["Decoração"])
+
+
+class DominioSemLojaTests(LojaTestCase):
+    def test_dominio_que_nao_e_de_loja_nao_expoe_api_de_loja(self):
+        # Domínios desconhecidos caem nas rotas do domínio público (config/urls_public.py),
+        # onde as APIs de loja não existem: deve dar 404, e não erro 500.
+        resposta = self.cliente_api(host="naoexiste.test.com").get(URL)
+        self.assertEqual(resposta.status_code, 404)
