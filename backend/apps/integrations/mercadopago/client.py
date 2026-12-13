@@ -14,9 +14,12 @@ Documentação: https://www.mercadopago.com.br/developers/pt/docs/checkout-api/l
 import hashlib
 import hmac
 
+from django.conf import settings
+
 from apps.integrations.http import requisitar
 
-BASE_URL = "https://api.mercadopago.com"
+# Pode ser trocada por um servidor falso em testes locais (MERCADOPAGO_API_URL)
+BASE_URL = getattr(settings, "MERCADOPAGO_API_URL", None) or "https://api.mercadopago.com"
 
 
 class MercadoPagoClient:

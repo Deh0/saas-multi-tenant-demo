@@ -30,7 +30,7 @@ class PagamentoTestCase(IntegracoesTestCase):
 class CartaoTests(PagamentoTestCase):
     def test_config_publica_para_o_formulario(self):
         dados = self.cliente_api().get("/api/v1/payments/config/").data
-        self.assertEqual(dados, {"enabled": True, "public_key": "TEST-public"})
+        self.assertEqual(dados, {"enabled": True, "public_key": "TEST-public", "shipping_enabled": True})
 
     def test_cartao_aprovado_confirma_pedido_baixa_estoque_e_emite_nfe(self):
         self.mock.add(responses.POST, f"{MP}/v1/payments", json=self.mp_pagamento(installments=3))

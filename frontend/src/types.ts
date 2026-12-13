@@ -40,6 +40,11 @@ export interface Product {
   short_description: string | null;
   price: string; // o Django envia decimais como texto, para não perder precisão
   status: string;
+  ncm: string | null;
+  weight: string | null;
+  height: string | null;
+  width: string | null;
+  length: string | null;
   category: number | null;
   category_name: string | null;
   images: ProductImage[];
@@ -64,6 +69,63 @@ export interface Cart {
 
 export type OrderStatus = 'awaiting_payment' | 'paid' | 'cancelled';
 
+export interface Address {
+  cep: string;
+  street: string;
+  number: string;
+  complement?: string;
+  district: string;
+  city: string;
+  state: string;
+}
+
+export interface ShippingOption {
+  id: number;
+  name: string;
+  company: string;
+  price: string;
+  delivery_days: number | null;
+}
+
+export interface Shipping {
+  shipping_method: string;
+  carrier: string | null;
+  price: string;
+  delivery_days: number | null;
+  tracking_number: string | null;
+  delivery_status: string;
+  label_url: string | null;
+}
+
+export interface Invoice {
+  id: number;
+  status: string;
+  invoice_number: string;
+  series: string | null;
+  access_key: string | null;
+  danfe_url: string | null;
+  xml_url: string | null;
+  rejection_reason: string | null;
+}
+
+export interface Payment {
+  id: number;
+  payment_method: string;
+  status: string;
+  status_detail: string | null;
+  amount: string;
+  installments: number | null;
+  pix_qr_code: string | null;
+  pix_qr_code_base64: string | null;
+  pix_expires_at: string | null;
+}
+
+export interface CheckoutConfig {
+  enabled: boolean;
+  public_key: string | null;
+  shipping_enabled: boolean;
+}
+
 export interface Order {
   id: number;
   status: OrderStatus;
@@ -74,6 +136,10 @@ export interface Order {
   total_price: string;
   items: { id: number; product: number; product_name_snapshot: string; quantity: number; unit_price: string; subtotal: string }[];
   history: { status: OrderStatus; changed_at: string }[];
+  delivery_address: Address | null;
+  shipping: Shipping | null;
+  payments: Payment[];
+  invoice: Invoice | null;
   created_at: string;
 }
 
@@ -87,4 +153,41 @@ export interface Stock {
   available: number;
   minium_quantity: number;
   low_stock: boolean;
+}
+
+// Configurações da loja. Campos secretos só são enviados; a API devolve apenas "<campo>_set".
+export interface StoreSettings {
+  payment: { mp_public_key: string; mp_access_token_set: boolean; mp_webhook_secret_set: boolean };
+  shipping: {
+    me_token_set: boolean;
+    me_sandbox: boolean;
+    contact_email: string;
+    sender_name: string;
+    sender_phone: string;
+    sender_document: string;
+    sender_state_registration: string;
+    postal_code: string;
+    street: string;
+    number: string;
+    complement: string;
+    district: string;
+    city: string;
+    state: string;
+  };
+  fiscal: {
+    focus_token_set: boolean;
+    focus_sandbox: boolean;
+    auto_issue: boolean;
+    cnpj: string;
+    state_registration: string;
+    tax_regime: string;
+    legal_name: string;
+    trade_name: string;
+    state: string;
+    nature_of_operation: string;
+    cfop_internal: string;
+    cfop_interstate: string;
+    icms_csosn: string;
+    pis_cofins_cst: string;
+  };
 }

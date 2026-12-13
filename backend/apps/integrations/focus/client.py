@@ -11,6 +11,8 @@ Como funciona:
 Documentação: https://focusnfe.com.br/doc/
 """
 
+from django.conf import settings
+
 from apps.integrations.http import requisitar
 
 URL_PRODUCAO = "https://api.focusnfe.com.br"
@@ -20,7 +22,8 @@ URL_HOMOLOGACAO = "https://homologacao.focusnfe.com.br"
 class FocusNFeClient:
     def __init__(self, token, homologacao=True):
         self.auth = (token, "")
-        self.base_url = URL_HOMOLOGACAO if homologacao else URL_PRODUCAO
+        # FOCUS_API_URL permite apontar para um servidor falso em testes locais
+        self.base_url = getattr(settings, "FOCUS_API_URL", None) or (URL_HOMOLOGACAO if homologacao else URL_PRODUCAO)
 
     def emitir(self, ref, dados):
         return requisitar(

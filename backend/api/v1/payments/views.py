@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from api.v1.orders.serializers import OrderSerializer, PaymentSerializer
 from apps.modules.orders.models import Order
 from apps.modules.payments import services
+from apps.modules.shipping import services as frete
 from apps.shared.core.permissions import is_tenant_staff
 
 
@@ -18,13 +19,19 @@ def pedido_do_usuario(request, order_id):
 
 
 class PaymentConfigView(APIView):
-    """Dados PÚBLICOS para o formulário de cartão no navegador (a public key)."""
+    """Dados PÚBLICOS para o checkout no navegador: public key do Mercado Pago e se há frete."""
 
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
         config = services.configuracao(request.tenant)
-        return Response({"enabled": config is not None, "public_key": config.mp_public_key if config else None})
+        return Response(
+            {
+                "enabled": config is not None,
+                "public_key": config.mp_public_key if config else None,
+                "shipping_enabled": frete.configuracao(request.tenant) is not None,
+            }
+        )
 
 
 class CardPaymentView(APIView):

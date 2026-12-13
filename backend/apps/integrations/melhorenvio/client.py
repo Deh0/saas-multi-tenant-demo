@@ -13,6 +13,8 @@ Integrações > Permissões de acesso). A API exige um User-Agent com nome e e-m
 Documentação: https://docs.melhorenvio.com.br/
 """
 
+from django.conf import settings
+
 from apps.integrations.http import requisitar
 
 URL_PRODUCAO = "https://melhorenvio.com.br"
@@ -21,7 +23,8 @@ URL_SANDBOX = "https://sandbox.melhorenvio.com.br"
 
 class MelhorEnvioClient:
     def __init__(self, token, sandbox=True, contato="contato@exemplo.com"):
-        self.base_url = URL_SANDBOX if sandbox else URL_PRODUCAO
+        # MELHORENVIO_API_URL permite apontar para um servidor falso em testes locais
+        self.base_url = getattr(settings, "MELHORENVIO_API_URL", None) or (URL_SANDBOX if sandbox else URL_PRODUCAO)
         self.headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",

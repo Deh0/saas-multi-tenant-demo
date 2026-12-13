@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
@@ -56,15 +56,33 @@ export default function MeusPedidos() {
                 </li>
               ))}
             </ul>
+            {pedido.shipping && (
+              <p className="observacao-esquerda">
+                Entrega: {pedido.shipping.shipping_method}
+                {pedido.shipping.tracking_number && <> — rastreio: <strong>{pedido.shipping.tracking_number}</strong></>}
+              </p>
+            )}
             <footer>
               <span>
                 Total: <strong>{formatarPreco(pedido.total_price)}</strong>
               </span>
-              {pedido.status === 'awaiting_payment' && (
-                <button type="button" className="secundario" onClick={() => cancelar(pedido)}>
-                  Cancelar pedido
-                </button>
-              )}
+              <span className="acoes">
+                {pedido.invoice?.status === 'autorizado' && pedido.invoice.danfe_url && (
+                  <a href={pedido.invoice.danfe_url} target="_blank" rel="noreferrer">
+                    Nota fiscal (PDF)
+                  </a>
+                )}
+                {pedido.status === 'awaiting_payment' && (
+                  <>
+                    <Link to={`/pedidos/${pedido.id}/pagamento`} className="botao">
+                      Pagar
+                    </Link>
+                    <button type="button" className="secundario" onClick={() => cancelar(pedido)}>
+                      Cancelar pedido
+                    </button>
+                  </>
+                )}
+              </span>
             </footer>
           </article>
         ))

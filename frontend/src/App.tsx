@@ -6,8 +6,10 @@ import { AuthProvider } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
 import Cadastro from './pages/Cadastro';
 import Carrinho from './pages/Carrinho';
+import Checkout from './pages/Checkout';
 import Login from './pages/Login';
 import MeusPedidos from './pages/MeusPedidos';
+import Pagamento from './pages/Pagamento';
 import Painel from './pages/Painel';
 import Vitrine from './pages/Vitrine';
 
@@ -23,7 +25,9 @@ export default function App() {
               <Route path="login" element={<Login />} />
               <Route path="cadastro" element={<Cadastro />} />
               <Route path="carrinho" element={<Carrinho />} />
+              <Route path="checkout" element={<Checkout />} />
               <Route path="pedidos" element={<MeusPedidos />} />
+              <Route path="pedidos/:id/pagamento" element={<Pagamento />} />
               <Route path="painel" element={<Painel />} />
               <Route path="*" element={<p>Página não encontrada.</p>} />
             </Route>

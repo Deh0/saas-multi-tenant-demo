@@ -8,10 +8,9 @@ import { cartApi, formatarPreco } from '../services/api';
 
 export default function Carrinho() {
   const { user } = useAuth();
-  const { cart, setCart, recarregar } = useCart();
+  const { cart, setCart } = useCart();
   const navigate = useNavigate();
   const [erro, setErro] = useState<string | null>(null);
-  const [finalizando, setFinalizando] = useState(false);
 
   if (!user) {
     return (
@@ -36,17 +35,7 @@ export default function Carrinho() {
     }
   };
 
-  const finalizar = () =>
-    executar(async () => {
-      setFinalizando(true);
-      try {
-        const pedido = await cartApi.checkout();
-        await recarregar(); // após o checkout, o servidor cria um carrinho novo e vazio
-        navigate('/pedidos', { state: { pedidoCriado: pedido.id } });
-      } finally {
-        setFinalizando(false);
-      }
-    });
+  const finalizar = () => navigate('/checkout');
 
   const itens = cart?.items ?? [];
 
@@ -105,11 +94,10 @@ export default function Carrinho() {
             <span>
               Total: <strong>{formatarPreco(cart?.total ?? 0)}</strong>
             </span>
-            <button type="button" onClick={finalizar} disabled={finalizando}>
-              {finalizando ? 'Finalizando...' : 'Finalizar compra'}
+            <button type="button" onClick={finalizar}>
+              Finalizar compra
             </button>
           </div>
-          <p className="observacao">O pagamento ainda não é feito pelo site: a loja confirma o pedido depois.</p>
         </>
       )}
     </section>

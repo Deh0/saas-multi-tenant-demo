@@ -86,3 +86,24 @@ input, select {
 .caixa { display: flex; flex-direction: column; gap: 0.6rem; background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 1rem; }
 .caixa.linha { flex-direction: row; flex-wrap: wrap; align-items: center; }
 @media (max-width: 700px) { .paineis { grid-template-columns: 1fr; } .conteudo { padding: 1rem; } }
+
+/* Checkout e pagamento */
+.checkout { display: flex; flex-direction: column; gap: 1rem; max-width: 760px; }
+.linha-campos { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.linha-campos label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; flex: 1; min-width: 110px; }
+.linha-campos label.largo { flex: 3; }
+.opcao-frete { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem; border: 1px solid var(--cor-borda); border-radius: var(--raio); cursor: pointer; }
+.opcao-frete span { flex: 1; }
+.resumo-pedido { align-items: flex-end; text-align: right; margin-bottom: 1rem; }
+.pix { align-items: center; text-align: center; max-width: 460px; }
+.pix textarea { width: 100%; font-family: monospace; font-size: 0.8rem; padding: 0.5rem; border: 1px solid var(--cor-borda); border-radius: var(--raio); }
+#formulario-cartao { max-width: 560px; }
+a.botao { background: var(--cor-primaria); color: #fff; padding: 0.55rem 1rem; border-radius: var(--raio); text-decoration: none; }
+.acoes { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.observacao-esquerda { color: var(--cor-suave); font-size: 0.9rem; }
+.secao-config { margin-bottom: 1.5rem; }
+.secao-config .grade-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
+.secao-config label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
+.secao-config label.check { flex-direction: row; align-items: center; }
+.dica { color: var(--cor-suave); font-size: 0.85rem; margin: 0 0 0.75rem; }
+.erro-texto { color: #8a1f1f; display: block; max-width: 220px; }

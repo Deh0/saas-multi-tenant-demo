@@ -6,7 +6,22 @@
 //   - produção (nginx): site e API no mesmo domínio -> defina REACT_APP_API_URL="" (vazio)
 // Também é possível fixar a URL no arquivo frontend/.env: REACT_APP_API_URL=http://lojax.localhost:8000
 
-import { Cart, Category, Order, Paginated, Product, Stock, User } from '../types';
+import {
+  Address,
+  Cart,
+  Category,
+  CheckoutConfig,
+  Invoice,
+  Order,
+  Paginated,
+  Payment,
+  Product,
+  Shipping,
+  ShippingOption,
+  Stock,
+  StoreSettings,
+  User,
+} from '../types';
 
 export const API_URL =
   process.env.REACT_APP_API_URL ?? `${window.location.protocol}//${window.location.hostname}:8000`;
@@ -139,8 +154,58 @@ export const cartApi = {
   add: (product: number, quantity = 1) => post<Cart>('/api/v1/orders/cart/items/', { product, quantity }),
   update: (itemId: number, quantity: number) => patch<Cart>(`/api/v1/orders/cart/items/${itemId}/`, { quantity }),
   remove: (itemId: number) => del<Cart>(`/api/v1/orders/cart/items/${itemId}/`),
-  checkout: () => post<Order>('/api/v1/orders/cart/checkout/'),
+  quote: (cep: string) => post<ShippingOption[]>('/api/v1/orders/cart/shipping-quote/', { cep }),
+  checkout: (dados: { address?: Address; shipping_service?: number } = {}) =>
+    post<Order>('/api/v1/orders/cart/checkout/', dados),
 };
+
+export const paymentsApi = {
+  config: () => request<CheckoutConfig>('/api/v1/payments/config/'),
+  // dados: exatamente o que o Card Payment Brick entrega no onSubmit (token do cartão etc.)
+  card: (orderId: number, dados: unknown) =>
+    post<{ payment: Payment; order: Order }>(`/api/v1/payments/orders/${orderId}/card/`, dados),
+  pix: (orderId: number) => post<Payment>(`/api/v1/payments/orders/${orderId}/pix/`),
+  status: (orderId: number) => request<Order>(`/api/v1/payments/orders/${orderId}/status/`),
+};
+
+export const nfeApi = {
+  emit: (orderId: number) => post<Invoice>(`/api/v1/nfe/orders/${orderId}/emit/`),
+  refresh: (invoiceId: number) => post<Invoice>(`/api/v1/nfe/invoices/${invoiceId}/refresh/`),
+  cancel: (invoiceId: number, justification: string) =>
+    post<Invoice>(`/api/v1/nfe/invoices/${invoiceId}/cancel/`, { justification }),
+};
+
+export const shippingApi = {
+  label: (orderId: number) => post<Shipping>(`/api/v1/shipping/orders/${orderId}/label/`),
+  tracking: (orderId: number) => post<Shipping>(`/api/v1/shipping/orders/${orderId}/tracking/`),
+};
+
+export const settingsApi = {
+  get: () => request<StoreSettings>('/api/v1/settings/'),
+  save: (dados: Record<string, Record<string, unknown>>) => patch<StoreSettings>('/api/v1/settings/', dados),
+};
+
+// Preenche o endereço a partir do CEP usando o ViaCEP (serviço público e gratuito).
+// Se falhar, o cliente simplesmente digita o endereço.
+export async function buscarCep(cep: string): Promise<Partial<Address> | null> {
+  const digitos = cep.replace(/\D/g, '');
+  if (digitos.length !== 8) return null;
+  try {
+    const resposta = await fetch(`https://viacep.com.br/ws/${digitos}/json/`);
+    if (!resposta.ok) return null;
+    const dados = await resposta.json();
+    if (dados.erro) return null;
+    // Só devolve o que veio preenchido, para não apagar o que o cliente já digitou
+    const encontrado: Partial<Address> = {};
+    if (dados.logradouro) encontrado.street = dados.logradouro;
+    if (dados.bairro) encontrado.district = dados.bairro;
+    if (dados.localidade) encontrado.city = dados.localidade;
+    if (dados.uf) encontrado.state = dados.uf;
+    return encontrado;
+  } catch {
+    return null;
+  }
+}
 
 export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
@@ -152,6 +217,15 @@ export const ordersApi = {
 
 export const formatarPreco = (valor: string | number) =>
   Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export const STATUS_NFE: Record<string, string> = {
+  processando_autorizacao: 'Processando',
+  autorizado: 'Autorizada',
+  erro_autorizacao: 'Rejeitada',
+  erro_envio: 'Falha no envio',
+  cancelado: 'Cancelada',
+  denegado: 'Denegada',
+};
 
 export const STATUS_PEDIDO: Record<string, string> = {
   awaiting_payment: 'Aguardando pagamento',
