@@ -96,10 +96,12 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py criar_te
 Cada loja nova, já com o usuário dono (que acessa o painel):
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com.br --dominio lojax.minhaplataforma.com.br --admin-email dono@lojax.com.br --admin-senha "UMA-SENHA-FORTE" --admin-cpf 00000000000
+docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com.br --dominio lojax.minhaplataforma.com.br --admin-email dono@lojax.com.br --admin-senha "UMA-SENHA-FORTE" --admin-cpf 52998224725
 ```
 
-Um superusuário para o admin do Django (`/admin/`):
+O dono da loja já é superusuário **daquela loja** (acessa `https://lojax.../admin/`). Cada loja tem a própria tabela de usuários, então ele não entra em outras lojas.
+
+Um superusuário para o admin **da plataforma** (`https://minhaplataforma.com.br/admin/`: planos, lojas e domínios), criado no schema público:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser

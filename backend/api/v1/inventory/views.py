@@ -12,7 +12,7 @@ from .serializers import MovementInputSerializer, StockMovementSerializer, Stock
 class StockViewSet(viewsets.ReadOnlyModelViewSet):
     """Consulta de estoque e movimentações. Somente para a equipe da loja.
 
-    GET  /api/v1/inventory/stocks/                 -> posição de estoque
+    GET  /api/v1/inventory/stocks/                 -> posição de estoque (uma linha por variação)
     GET  /api/v1/inventory/stocks/{id}/movements/  -> histórico de um item
     POST /api/v1/inventory/stocks/move/            -> entrada, saída ou ajuste
     """
@@ -21,10 +21,9 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsTenantStaff]
 
     def get_queryset(self):
-        return (
-            Stock.objects.filter(tenant=self.request.tenant, product_variant__isnull=True)
-            .select_related("product")
-            .order_by("product__name")
+        # Sem filtro por tenant: a tabela de estoque é do schema da loja acessada.
+        return Stock.objects.select_related("product_variant__product").order_by(
+            "product_variant__product__name", "product_variant__id"
         )
 
     @action(detail=True, methods=["get"])
@@ -37,9 +36,10 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         entrada = MovementInputSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         dados = entrada.validated_data
+        variante = dados.get("variant") or services.variacao_padrao(dados["product"])
         try:
             stock = services.movimentar(
-                product=dados["product"],
+                variante,
                 tipo=dados["movement_type"],
                 quantidade=dados["quantity"],
                 user=request.user,

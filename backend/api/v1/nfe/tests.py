@@ -32,7 +32,7 @@ class NotaFiscalTests(IntegracoesTestCase):
         self.assertIn(f"ref=pedido-{self.pedido.id}-1", chamada.request.url)
         nota = self.corpo(chamada)
         self.assertEqual(nota["cnpj_emitente"], "12345678000190")
-        self.assertEqual(nota["cpf_destinatario"], "10000000002")
+        self.assertEqual(nota["cpf_destinatario"], "11144477735")
         self.assertEqual(nota["uf_destinatario"], "RJ")
         self.assertEqual(nota["local_destino"], 2)  # SP -> RJ: interestadual
         self.assertEqual(nota["valor_total"], "82.50")

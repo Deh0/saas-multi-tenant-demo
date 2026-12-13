@@ -9,6 +9,7 @@ tem a sua situação: a loja deve confirmar com o contador e ajustar nas configu
 """
 
 from datetime import date
+from types import SimpleNamespace
 from decimal import Decimal
 
 from django.db import transaction
@@ -51,11 +52,21 @@ def _ratear(total, pesos):
 
 def montar_nota(config, order):
     """Converte o pedido no JSON da Focus NFe."""
-    endereco = order.delivery_address
-    if endereco is None:
+    # Endereço copiado no checkout: é o que vale para a nota, mesmo que o cliente mude depois.
+    snapshot = order.delivery_address_snapshot or {}
+    if not snapshot.get("cep"):
         raise ErroNotaFiscal("O pedido não tem endereço de entrega, que é obrigatório na NF-e.")
-    itens = list(order.items.select_related("product").order_by("id"))
-    sem_ncm = [i.product_name_snapshot for i in itens if not i.product.ncm]
+    endereco = SimpleNamespace(
+        street=snapshot.get("street", ""),
+        number=snapshot.get("number", ""),
+        complement=snapshot.get("complement") or "",
+        district=snapshot.get("district", ""),
+        city=snapshot.get("city", ""),
+        state=snapshot.get("state", ""),
+        cep=snapshot.get("cep", ""),
+    )
+    itens = list(order.items.select_related("product_variant__product").order_by("id"))
+    sem_ncm = [i.product_name_snapshot for i in itens if not i.product_variant.product.ncm]
     if sem_ncm:
         raise ErroNotaFiscal("Cadastre o NCM destes produtos antes de emitir a nota: " + ", ".join(sem_ncm))
 
@@ -94,9 +105,9 @@ def montar_nota(config, order):
         "items": [
             {
                 "numero_item": numero,
-                "codigo_produto": item.product.sku,
+                "codigo_produto": item.product_variant.sku,
                 "descricao": item.product_name_snapshot,
-                "codigo_ncm": item.product.ncm,
+                "codigo_ncm": item.product_variant.product.ncm,
                 "cfop": cfop,
                 "unidade_comercial": "UN",
                 "quantidade_comercial": item.quantity,
@@ -139,7 +150,7 @@ def emitir(tenant, order):
     config = configuracao(tenant)
     if config is None:
         raise ErroNotaFiscal("Configure os dados fiscais e o token da Focus NFe nas configurações da loja.")
-    if order.status != "paid":
+    if order.status != "payment_confirmed":
         raise ErroNotaFiscal("A NF-e só pode ser emitida para pedidos pagos.")
     if order.invoices.filter(status__in=[AUTORIZADO, PROCESSANDO]).exists():
         raise ErroNotaFiscal("Este pedido já tem uma NF-e autorizada ou em processamento.")

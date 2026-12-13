@@ -1,85 +1,87 @@
+from django.conf import settings
 from django.db import models
+from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
+
 class Stock(models.Model):
-    tenant = models.ForeignKey(
-        'tenants.Tenant',
-        on_delete=models.CASCADE,
-        related_name='stocks',
-        verbose_name=_('Tenant')
+    product_variant = models.OneToOneField(
+        "catalog.ProductVariant", on_delete=models.CASCADE,
+        related_name="stock", verbose_name=_("Variação do Produto"),
     )
-    product = models.ForeignKey(
-        'catalog.Product',
-        on_delete=models.CASCADE,
-        related_name='stocks',
-        verbose_name=_('Product')
-    )
-    product_variant = models.ForeignKey(
-        'catalog.ProductVariant',
-        on_delete=models.CASCADE,
-        related_name='stocks',
-        verbose_name=_('Product Variant'),
-        null=True,
-        blank=True
-    )
-    quantity = models.IntegerField(verbose_name=_('Quantity'))
-    minium_quantity = models.IntegerField(verbose_name=_('Minimum Quantity'), default=0)
-    reserved_quantity = models.IntegerField(verbose_name=_('Reserved Quantity'), default=0)
-    status = models.CharField(max_length=20, verbose_name=_('Status'), default='available')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
-    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
+    quantity = models.PositiveIntegerField(_("Quantidade"), default=0)
+    reserved_quantity = models.PositiveIntegerField(_("Quantidade Reservada"), default=0)
+    minimum_quantity = models.PositiveIntegerField(_("Quantidade Mínima"), default=0)
+    last_entry_at = models.DateTimeField(_("Última Entrada"), blank=True, null=True)
+    last_exit_at = models.DateTimeField(_("Última Saída"), blank=True, null=True)
+    created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
 
     class Meta:
-        verbose_name = _('Stock')
-        verbose_name_plural = _('Stocks')
-        unique_together = ('tenant', 'product', 'product_variant')
+        verbose_name = _("Estoque")
+        verbose_name_plural = _("Estoques")
+        constraints = [
+            models.CheckConstraint(
+                check=Q(reserved_quantity__lte=F("quantity")),
+                name="reserved_lte_quantity",
+            )
+        ]
+
+    @property
+    def available_quantity(self):
+        return self.quantity - self.reserved_quantity
+
+    @property
+    def is_below_minimum(self):
+        return self.available_quantity <= self.minimum_quantity
+
     def __str__(self):
-        return f"{self.product.name} - {self.quantity} in stock"
+        return f"{self.product_variant} - {self.available_quantity} disponíveis"
+
 
 class StockMovement(models.Model):
-    tenant = models.ForeignKey(
-        'tenants.Tenant',
-        on_delete=models.CASCADE,
-        related_name='stock_movements',
-        verbose_name=_('Tenant')
-    )
+    MOVEMENT_TYPE_CHOICES = [
+        ("entry", _("Entrada")),
+        ("exit", _("Saída")),
+        ("adjustment", _("Ajuste")),
+        ("reservation", _("Reserva")),
+        ("release", _("Liberação")),
+    ]
+    REFERENCE_TYPE_CHOICES = [
+        ("order", _("Pedido")),
+        ("purchase", _("Compra")),
+        ("production", _("Produção")),
+        ("manual_adjustment", _("Ajuste Manual")),
+        ("return", _("Devolução")),
+    ]
+
     stock = models.ForeignKey(
-        Stock,
-        on_delete=models.CASCADE,
-        related_name='movements',
-        verbose_name=_('Stock')
+        Stock, on_delete=models.PROTECT, related_name="movements", verbose_name=_("Estoque")
     )
     user = models.ForeignKey(
-        'users.User',
-        on_delete=models.SET_NULL,
-        related_name='stock_movements',
-        verbose_name=_('User'),
-        null=True,
-        blank=True
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        related_name="stock_movements", verbose_name=_("Usuário"), null=True, blank=True,
     )
-    MOVIMENT_TYPE_CHOICES = [
-        ('entry', _('Entrada')),
-        ('exit', _('Saída')),
-        ('adjustment', _('Ajuste')),
-        ('reservation', _('Reserva')),
-        ('release', _('Liberacao')),
-    ]
-    movement_type = models.CharField(max_length=20, verbose_name=_('Movement Type'), choices=MOVIMENT_TYPE_CHOICES, default='entry')
-    quantity = models.IntegerField(verbose_name=_('Quantity'))
-    reason = models.CharField(max_length=255, verbose_name=_('Reason'), null=True, blank=True)
-
-    REFERENCE_TYPE_CHOICES = [
-        ('order', _('Pedido')),
-        ('purchase', _('Compra')),
-        ('production', _('Produção')),
-        ('manual_adjustment', _('Ajuste Manual')),
-        ('return', _('Devolução')),
-    ]
-    reference_type = models.CharField(max_length=50, verbose_name=_('Reference Type'), choices=REFERENCE_TYPE_CHOICES, null=True, blank=True, default='manual_adjustment')
-    reference_id = models.CharField(max_length=50, verbose_name=_('Reference ID'), null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
-    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
+    movement_type = models.CharField(
+        _("Tipo de Movimentação"), max_length=20, choices=MOVEMENT_TYPE_CHOICES
+    )
+    # Sempre positiva: o tipo da movimentação define se soma ou subtrai.
+    quantity = models.PositiveIntegerField(_("Quantidade"))
+    reason = models.CharField(_("Motivo"), max_length=255, null=True, blank=True)
+    reference_type = models.CharField(
+        _("Tipo de Referência"), max_length=50, choices=REFERENCE_TYPE_CHOICES,
+        null=True, blank=True,
+    )
+    reference_id = models.CharField(_("ID da Referência"), max_length=50, null=True, blank=True)
+    created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
 
     class Meta:
-        verbose_name = _('Stock Movement')
-        verbose_name_plural = _('Stock Movements')
+        verbose_name = _("Movimentação de Estoque")
+        verbose_name_plural = _("Movimentações de Estoque")
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(check=Q(quantity__gt=0), name="movement_quantity_positive")
+        ]
+
+    def __str__(self):
+        return f"{self.get_movement_type_display()} de {self.quantity} - {self.stock}"

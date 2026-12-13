@@ -81,12 +81,12 @@ export default function Vitrine() {
       ) : (
         <div className="grade">
           {produtos.map((produto) => {
-            const imagem = produto.images.find((i) => i.is_primary) ?? produto.images[0];
+            const imagem = produto.primary_image;
             const esgotado = produto.available_stock <= 0;
             return (
               <article key={produto.id} className="cartao">
                 {imagem ? (
-                  <img src={imagem.image_url} alt={imagem.alt_text ?? produto.name} />
+                  <img src={imagem} alt={produto.name} />
                 ) : (
                   <div className="sem-imagem">Sem imagem</div>
                 )}

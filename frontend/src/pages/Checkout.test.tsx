@@ -30,7 +30,19 @@ test('checkout calcula o frete e cria o pedido com o serviço escolhido', async 
     '/api/v1/auth/me/': { id: 1, email: 'cliente@email.com', name: 'Cli', is_tenant_staff: false },
     '/api/v1/orders/cart/': {
       id: 1,
-      items: [{ id: 1, product: 1, product_name: 'Caneca', quantity: 2, unit_price: '30.00', subtotal: '60.00' }],
+      items: [
+        {
+          id: 1,
+          variant: 1,
+          product: 1,
+          color: null,
+          size: null,
+          product_name: 'Caneca',
+          quantity: 2,
+          unit_price: '30.00',
+          subtotal: '60.00',
+        },
+      ],
       total: '60.00',
     },
     '/api/v1/payments/config/': { enabled: true, public_key: 'TEST', shipping_enabled: true },

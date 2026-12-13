@@ -1,39 +1,62 @@
 from rest_framework import serializers
 
-from apps.modules.catalog.models import Product
+from apps.modules.catalog.models import Product, ProductVariant
+from apps.modules.inventory.services import variacao_padrao
 from apps.modules.nfe.models import Invoice
 from apps.modules.orders import services
 from apps.modules.orders.models import Cart, CartItem, Order, OrderHistory, OrderItem
 from apps.modules.payments.models import Payment
 from apps.modules.shipping.models import Shipping
-from apps.shared.users.models import Address
 
 
 class CartItemSerializer(serializers.ModelSerializer):
-    product_name = serializers.CharField(source="product.name", read_only=True)
-    product_slug = serializers.CharField(source="product.slug", read_only=True)
+    variant = serializers.IntegerField(source="product_variant_id", read_only=True)
+    product = serializers.IntegerField(source="product_variant.product_id", read_only=True)
+    product_name = serializers.CharField(source="product_variant.product.name", read_only=True)
+    product_slug = serializers.CharField(source="product_variant.product.slug", read_only=True)
+    color = serializers.CharField(source="product_variant.color", read_only=True, default=None)
+    size = serializers.CharField(source="product_variant.size", read_only=True, default=None)
+    # Calculados com o preço ATUAL da variação (o pedido congela o preço no checkout)
+    unit_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    subtotal = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
         model = CartItem
-        fields = ["id", "product", "product_name", "product_slug", "quantity", "unit_price", "subtotal"]
-        read_only_fields = ["id", "unit_price", "subtotal"]
+        fields = [
+            "id", "variant", "product", "product_name", "product_slug",
+            "color", "size", "quantity", "unit_price", "subtotal",
+        ]
+        read_only_fields = fields
 
 
 class CartSerializer(serializers.ModelSerializer):
-    items = CartItemSerializer(many=True, read_only=True)
+    items = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
 
     class Meta:
         model = Cart
         fields = ["id", "items", "total", "updated_at"]
 
+    def get_items(self, obj):
+        return CartItemSerializer(services.itens_do_carrinho(obj).order_by("id"), many=True).data
+
     def get_total(self, obj):
         return str(services.total_do_carrinho(obj))
 
 
 class AddItemSerializer(serializers.Serializer):
-    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    """Informe `variant` (a variação escolhida) OU `product` (usa a variação padrão)."""
+
+    variant = serializers.PrimaryKeyRelatedField(queryset=ProductVariant.objects.all(), required=False)
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all(), required=False)
     quantity = serializers.IntegerField(min_value=1, default=1)
+
+    def validate(self, attrs):
+        if not attrs.get("variant"):
+            if not attrs.get("product"):
+                raise serializers.ValidationError("Informe a variação (variant) ou o produto (product).")
+            attrs["variant"] = variacao_padrao(attrs["product"])
+        return attrs
 
 
 class ChangeQuantitySerializer(serializers.Serializer):
@@ -43,10 +66,15 @@ class ChangeQuantitySerializer(serializers.Serializer):
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
-        fields = ["id", "product", "product_name_snapshot", "quantity", "unit_price", "subtotal"]
+        fields = [
+            "id", "product_variant", "product_name_snapshot", "variant_snapshot",
+            "quantity", "unit_price", "subtotal",
+        ]
 
 
 class OrderHistorySerializer(serializers.ModelSerializer):
+    changed_at = serializers.DateTimeField(source="created_at", read_only=True)
+
     class Meta:
         model = OrderHistory
         fields = ["status", "changed_at"]
@@ -72,12 +100,6 @@ class CheckoutSerializer(serializers.Serializer):
 
 class ShippingQuoteSerializer(serializers.Serializer):
     cep = serializers.CharField(max_length=9)
-
-
-class AddressSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Address
-        fields = ["cep", "street", "number", "complement", "district", "city", "state"]
 
 
 class ShippingSerializer(serializers.ModelSerializer):
@@ -121,7 +143,8 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     history = OrderHistorySerializer(many=True, read_only=True)
     customer_email = serializers.EmailField(source="user.email", read_only=True)
-    delivery_address = AddressSerializer(read_only=True)
+    # Endereço copiado no checkout (não muda se o cliente editar os endereços dele depois)
+    delivery_address = serializers.JSONField(source="delivery_address_snapshot", read_only=True)
     shipping = serializers.SerializerMethodField()
     payments = PaymentSerializer(many=True, read_only=True)
     invoice = serializers.SerializerMethodField()

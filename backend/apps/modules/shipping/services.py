@@ -7,6 +7,7 @@ serviço escolhido e cotamos de novo aqui, no servidor; o preço usado é o dest
 import re
 from decimal import Decimal
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 
 from apps.integrations.http import ErroIntegracao
@@ -36,18 +37,36 @@ def cliente(config):
     return MelhorEnvioClient(config.me_token, sandbox=config.me_sandbox, contato=config.contact_email or "sem-email")
 
 
+def _medida(detalhes, campo):
+    """Lê peso/dimensão do ProductDetail; sem cadastro, usa a medida padrão."""
+    valor = getattr(detalhes, campo, None) if detalhes is not None else None
+    return float(valor or DIMENSOES_PADRAO[campo])
+
+
+def _detalhes(product):
+    # OneToOne reverso: se o produto não tem ProductDetail, o acesso lança exceção.
+    try:
+        return product.details
+    except ObjectDoesNotExist:
+        return None
+
+
 def _produtos(itens):
-    """itens: lista de (product, quantidade) -> formato de produtos da cotação."""
+    """itens: lista de (variação, quantidade) -> formato de produtos da cotação.
+
+    Peso e dimensões ficam no ProductDetail do produto (opcional).
+    """
     produtos = []
-    for product, quantidade in itens:
+    for variante, quantidade in itens:
+        detalhes = _detalhes(variante.product)
         produtos.append(
             {
-                "id": str(product.id),
-                "width": float(product.width or DIMENSOES_PADRAO["width"]),
-                "height": float(product.height or DIMENSOES_PADRAO["height"]),
-                "length": float(product.length or DIMENSOES_PADRAO["length"]),
-                "weight": float(product.weight or DIMENSOES_PADRAO["weight"]),
-                "insurance_value": float(product.price),
+                "id": str(variante.id),
+                "width": _medida(detalhes, "width"),
+                "height": _medida(detalhes, "height"),
+                "length": _medida(detalhes, "length"),
+                "weight": _medida(detalhes, "weight"),
+                "insurance_value": float(variante.final_price),
                 "quantity": quantidade,
             }
         )
@@ -120,20 +139,21 @@ def _endereco_remetente(config):
 
 
 def _endereco_destinatario(order):
-    user, endereco = order.user, order.delivery_address
+    # Endereço copiado no checkout (Order.delivery_address_snapshot)
+    user, endereco = order.user, order.delivery_address_snapshot or {}
     return {
         "name": f"{user.name} {user.surname}".strip(),
         "phone": somente_digitos(user.phone_number),
         "email": user.email,
         "document": somente_digitos(user.cpf),
-        "address": endereco.street,
-        "number": endereco.number,
-        "complement": endereco.complement or "",
-        "district": endereco.district,
-        "city": endereco.city,
-        "state_abbr": endereco.state,
+        "address": endereco.get("street", ""),
+        "number": endereco.get("number", ""),
+        "complement": endereco.get("complement") or "",
+        "district": endereco.get("district", ""),
+        "city": endereco.get("city", ""),
+        "state_abbr": endereco.get("state", ""),
         "country_id": "BR",
-        "postal_code": somente_digitos(endereco.cep),
+        "postal_code": somente_digitos(endereco.get("cep")),
     }
 
 
@@ -145,13 +165,13 @@ def gerar_etiqueta(tenant, order):
         raise ErroFrete("Este pedido não tem um frete do Melhor Envio escolhido.")
     if shipping.label_url:
         raise ErroFrete("A etiqueta deste pedido já foi gerada.")
-    if order.status != "paid":
+    if order.status != "payment_confirmed":
         raise ErroFrete("Gere a etiqueta só depois que o pedido for pago.")
     config = configuracao(tenant)
     if config is None:
         raise ErroFrete("Configure o Melhor Envio nas configurações da loja.")
 
-    itens = list(order.items.select_related("product"))
+    itens = list(order.items.select_related("product_variant__product"))
     nota = order.invoices.filter(status="autorizado").first()
     opcoes = {"insurance_value": float(order.subtotal_price), "receipt": False, "own_hand": False}
     if nota and nota.access_key:
@@ -160,7 +180,7 @@ def gerar_etiqueta(tenant, order):
         # Sem NF-e autorizada, o envio segue com declaração de conteúdo (não comercial)
         opcoes["non_commercial"] = True
 
-    volume = _produtos([(i.product, i.quantity) for i in itens])
+    volume = _produtos([(i.product_variant, i.quantity) for i in itens])
     dados = {
         "service": shipping.service_id,
         "from": _endereco_remetente(config),

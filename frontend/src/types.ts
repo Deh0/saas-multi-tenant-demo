@@ -47,13 +47,27 @@ export interface Product {
   length: string | null;
   category: number | null;
   category_name: string | null;
-  images: ProductImage[];
+  primary_image: string | null;
+  available_stock: number;
+  // Variações (cor/tamanho). Todo produto tem ao menos a variação padrão, onde fica o estoque.
+  variants: ProductVariant[];
+}
+
+export interface ProductVariant {
+  id: number;
+  sku: string;
+  color: string | null;
+  size: string | null;
+  final_price: string;
   available_stock: number;
 }
 
 export interface CartItem {
   id: number;
+  variant: number;
   product: number;
+  color: string | null;
+  size: string | null;
   product_name: string;
   product_slug: string;
   quantity: number;
@@ -67,7 +81,14 @@ export interface Cart {
   total: string;
 }
 
-export type OrderStatus = 'awaiting_payment' | 'paid' | 'cancelled';
+export type OrderStatus =
+  | 'awaiting_payment'
+  | 'payment_confirmed'
+  | 'in_production'
+  | 'ready_to_ship'
+  | 'shipped'
+  | 'delivered'
+  | 'canceled';
 
 export interface Address {
   cep: string;
@@ -134,7 +155,15 @@ export interface Order {
   freight_value: string;
   discount_value: string;
   total_price: string;
-  items: { id: number; product: number; product_name_snapshot: string; quantity: number; unit_price: string; subtotal: string }[];
+  items: {
+    id: number;
+    product_variant: number;
+    product_name_snapshot: string;
+    variant_snapshot: string | null;
+    quantity: number;
+    unit_price: string;
+    subtotal: string;
+  }[];
   history: { status: OrderStatus; changed_at: string }[];
   delivery_address: Address | null;
   shipping: Shipping | null;
@@ -145,13 +174,16 @@ export interface Order {
 
 export interface Stock {
   id: number;
+  variant: number;
   product: number;
   product_name: string;
   product_sku: string;
   quantity: number;
   reserved_quantity: number;
   available: number;
-  minium_quantity: number;
+  color: string | null;
+  size: string | null;
+  minimum_quantity: number;
   low_stock: boolean;
 }
 

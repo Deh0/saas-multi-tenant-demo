@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -27,6 +29,20 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
         fields = ["email", "password", "name", "surname", "cpf", "phone_number"]
+
+    def validate_email(self, value):
+        email = value.lower()
+        if get_user_model().objects.filter(email=email).exists():
+            raise serializers.ValidationError("Já existe uma conta com este e-mail nesta loja.")
+        return email
+
+    def validate_cpf(self, value):
+        # O model guarda só os dígitos; comparamos do mesmo jeito para "123.456.789-09"
+        # e "12345678909" serem tratados como o mesmo CPF.
+        cpf = re.sub(r"\D", "", value)
+        if get_user_model().objects.filter(cpf=cpf).exists():
+            raise serializers.ValidationError("Já existe uma conta com este CPF nesta loja.")
+        return cpf
 
     def validate_password(self, value):
         # Aplica as regras de senha do settings (tamanho mínimo, senhas comuns etc.)

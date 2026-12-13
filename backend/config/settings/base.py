@@ -1,7 +1,9 @@
 # configuração base utilizada por todos os ambientes, dev e prod
-from pathlib import Path
-from decouple import config
 import sys
+from datetime import timedelta
+from pathlib import Path
+
+from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(BASE_DIR / 'apps'))
@@ -11,7 +13,7 @@ sys.path.insert(0, str(BASE_DIR / 'apps'))
 SECRET_KEY = config('SECRET_KEY', default=None)  # o Django recusa iniciar se ficar vazia
 
 #  Multi-tenant configurações
-SHARED_APPS = [ 
+SHARED_APPS = [
     'django_tenants',
 
     'django.contrib.contenttypes',
@@ -21,32 +23,46 @@ SHARED_APPS = [
     'django.contrib.admin',
     'django.contrib.staticfiles',
     'django.contrib.sites',  # gerencia sites para múltiplos domínios
+    'corsheaders',  # libera chamadas do frontend React em outra origem
 
-# Os apps que vão para o schema publico, compartilhados entre todos os tenants
+    # Os apps que vão para o schema publico, compartilhados entre todos os tenants
     'apps.shared.core',
     'apps.shared.tenants',
+    # No schema público, "users" guarda só os usuários da PLATAFORMA (admins do SaaS).
     'apps.shared.users',
 ]
 
 TENANT_APPS = [
-# Os apps que vão para o schema de cada tenant, isolados entre si
-    'rest_framework', # API REST do DRF
-    'corsheaders',  # libera chamadas do frontend React em outra origem (porta 3000 em dev)
-    'rest_framework_simplejwt',  # login com JWT (registrado para carregar as traduções)
+    # Cada loja tem os próprios usuários, grupos, permissões, sessões e log do admin.
+    # Por isso "users" aparece também aqui: cada schema de loja ganha a própria tabela
+    # de usuários (clientes e equipe daquela loja), isolada das outras lojas.
+    'django.contrib.contenttypes',
+    'django.contrib.auth',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.admin',
+    'apps.shared.users',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'drf_spectacular',
+    'django_filters',
+
+    # Módulos da loja (MVP)
     'apps.modules.catalog',
-    'apps.modules.coupons',
-    'apps.modules.crm',
-    'apps.modules.fidelity',
     'apps.modules.inventory',
     'apps.modules.nfe',
     'apps.modules.orders',
     'apps.modules.payments',
-    'apps.modules.production',
-    'apps.modules.purchases',
-    'apps.modules.reviews',
-    'apps.modules.shipping',
-    'apps.modules.suppliers',
+    'apps.modules.shipping',  # frete (Melhor Envio) e etiquetas
 
+    # Fora do MVP
+    # 'apps.modules.coupons',
+    # 'apps.modules.crm',
+    # 'apps.modules.fidelity',
+    # 'apps.modules.production',
+    # 'apps.modules.purchases',
+    # 'apps.modules.reviews',
+    # 'apps.modules.suppliers',
 ]
 INSTALLED_APPS = list(SHARED_APPS) + [
     app for app in TENANT_APPS if app not in SHARED_APPS
@@ -55,12 +71,17 @@ INSTALLED_APPS = list(SHARED_APPS) + [
 # Configurações do Tenant
 TENANT_MODEL = "tenants.Tenant"
 TENANT_DOMAIN_MODEL = "tenants.DomainTenant"
+
+# Usuário personalizado (login por e-mail), definido em apps/shared/users/models.py
+AUTH_USER_MODEL = "users.User"
+
 # Publico schema
 PUBLIC_SCHEMA_NAME = 'public'
 
 #  MIDDLEWARE E OUTRAS CONFIGURAÇÕES
 MIDDLEWARE = [
-    'django_tenants.middleware.main.TenantMainMiddleware', # sempre em primeiro lugar de acordo com o próprio multi-tenant
+    # Sempre em primeiro lugar: descobre o tenant pelo domínio e troca o schema da conexão.
+    'django_tenants.middleware.main.TenantMainMiddleware',
     'corsheaders.middleware.CorsMiddleware',  # deve vir antes do CommonMiddleware
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -71,6 +92,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+#  Serve para que os aplicativos corretos possam ser sincronizados, dependendo do que está sendo...
+# ... sincronizado (compartilhado ou de locatário)
 DATABASE_ROUTERS = [
     'django_tenants.routers.TenantSyncRouter',
 ]
@@ -87,7 +110,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.debug',
-                'django.template.context_processors.request',
+                'django.template.context_processors.request',  # necessário para o django-tenants
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -100,15 +123,15 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Password
 AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',},
-    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',},
-    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',},
-    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',},
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
 # Internacionalização
 LANGUAGE_CODE = 'pt-br'
-TIME_ZONE = 'America/Sao_Paulo' 
+TIME_ZONE = 'America/Sao_Paulo'
 USE_I18N = True
 USE_TZ = True
 
@@ -128,6 +151,9 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
 
+# Cada tenant ganha uma pasta dentro de MEDIA_ROOT
+MULTITENANT_RELATIVE_MEDIA_ROOT = "%s"
+
 # Primary Key
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -137,41 +163,38 @@ TENANT_SUBFOLDER_PREFIX = None
 SITE_ID = 1
 
 
-# REST Framework
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        "rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly",
-        
-    ]
-        
-}
-# Usuário personalizado (login por e-mail), definido em apps/shared/users/models.py
-AUTH_USER_MODEL = 'users.User'
-
 # Django REST Framework
 REST_FRAMEWORK = {
-    # O frontend React se autentica com JWT. A sessão continua funcionando para o admin
+    # JWT "ciente de tenant": o token guarda o schema da loja em que foi emitido e só
+    # vale nela (veja apps/shared/users/tenant_jwt.py). A sessão continua para o admin
     # e para a API navegável do DRF.
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.shared.users.tenant_jwt.TenantJWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
-    # Por padrão qualquer pessoa pode ler, mas só usuários autenticados podem alterar dados.
+    # Por padrão exige login. Rotas públicas (vitrine, cadastro, webhooks) liberam
+    # o acesso explicitamente na própria view.
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+        'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     # Listagens paginadas: a resposta vem como {"count", "next", "previous", "results"}
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
 }
 
 # JWT (djangorestframework-simplejwt)
-from datetime import timedelta  # noqa: E402
-
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  # token curto, usado em cada requisição
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
     'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+# Documentação automática da API (Swagger em /api/v1/docs/)
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API da Loja',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 # CORS: quais origens (sites) podem chamar a API pelo navegador.

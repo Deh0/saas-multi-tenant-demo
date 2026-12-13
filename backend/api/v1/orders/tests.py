@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 
-from apps.modules.catalog.models import Product
+from apps.modules.catalog.models import Product, ProductVariant
 from apps.modules.inventory import services as estoque
 from apps.modules.inventory.models import Stock
 from apps.modules.orders.models import Order
@@ -13,14 +13,14 @@ ORDERS = "/api/v1/orders/"
 class CompraTestCase(LojaTestCase):
     def setUp(self):
         super().setUp()
-        self.caneca = Product.objects.create(tenant=self.tenant, name="Caneca", sku="CAN", slug="caneca", price="20.00")
-        self.prato = Product.objects.create(tenant=self.tenant, name="Prato", sku="PRA", slug="prato", price="15.50")
-        estoque.movimentar(self.caneca, "entry", 5)
-        estoque.movimentar(self.prato, "entry", 2)
+        self.caneca = Product.objects.create(name="Caneca", sku="CAN", slug="caneca", price="20.00")
+        self.prato = Product.objects.create(name="Prato", sku="PRA", slug="prato", price="15.50")
+        estoque.movimentar(estoque.variacao_padrao(self.caneca), "entry", 5)
+        estoque.movimentar(estoque.variacao_padrao(self.prato), "entry", 2)
         self.api = self.cliente_api(self.cliente)
 
     def estoque_de(self, produto):
-        return Stock.objects.get(product=produto, product_variant__isnull=True)
+        return Stock.objects.get(product_variant=estoque.variacao_padrao(produto))
 
     def comprar(self, *itens):
         for produto, quantidade in itens:
@@ -57,6 +57,26 @@ class CarrinhoTests(CompraTestCase):
     def test_visitante_precisa_estar_logado(self):
         self.assertIn(self.cliente_api().get(CART).status_code, (401, 403))
 
+    def test_variacao_com_ajuste_de_preco(self):
+        # Caneca azul G custa R$ 5 a mais; o carrinho usa o preço final da variação.
+        azul = ProductVariant.objects.create(
+            product=self.caneca, sku="CAN-AZUL-G", color="Azul", size="G", price_adjustment="5.00"
+        )
+        estoque.movimentar(azul, "entry", 3)
+
+        resposta = self.api.post(f"{CART}items/", {"variant": azul.id, "quantity": 2})
+
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        item = resposta.data["items"][0]
+        self.assertEqual((item["variant"], item["color"], item["size"]), (azul.id, "Azul", "G"))
+        self.assertEqual(resposta.data["total"], "50.00")
+        # O estoque é por variação: a variação padrão da caneca continua com 5
+        self.assertEqual(self.estoque_de(self.caneca).quantity, 5)
+
+        pedido = self.api.post(f"{CART}checkout/").data
+        self.assertEqual(pedido["items"][0]["variant_snapshot"], "Azul / G")
+        self.assertEqual(Stock.objects.get(product_variant=azul).reserved_quantity, 2)
+
 
 class CheckoutTests(CompraTestCase):
     def test_checkout_cria_pedido_e_reserva_estoque(self):
@@ -78,7 +98,8 @@ class CheckoutTests(CompraTestCase):
     def test_sem_estoque_nada_e_gravado(self):
         self.api.post(f"{CART}items/", {"product": self.caneca.id, "quantity": 1})
         self.api.post(f"{CART}items/", {"product": self.prato.id, "quantity": 2})
-        estoque.movimentar(self.prato, "exit", 1)  # outra venda levou um prato antes do checkout
+        # outra venda levou um prato antes do checkout
+        estoque.movimentar(estoque.variacao_padrao(self.prato), "exit", 1)
 
         resposta = self.api.post(f"{CART}checkout/")
 
@@ -102,9 +123,9 @@ class PedidoTests(CompraTestCase):
 
         resposta = self.api.post(f"{ORDERS}{pedido_id}/cancel/")
 
-        self.assertEqual(resposta.data["status"], "cancelled")
+        self.assertEqual(resposta.data["status"], "canceled")
         self.assertEqual(self.estoque_de(self.caneca).reserved_quantity, 0)
-        self.assertEqual([h["status"] for h in resposta.data["history"]], ["awaiting_payment", "cancelled"])
+        self.assertEqual([h["status"] for h in resposta.data["history"]], ["awaiting_payment", "canceled"])
         self.assertEqual(self.api.post(f"{ORDERS}{pedido_id}/cancel/").status_code, 400)  # não cancela duas vezes
 
     def test_equipe_confirma_pagamento_e_estoque_baixa(self):
@@ -113,7 +134,7 @@ class PedidoTests(CompraTestCase):
         resposta = self.cliente_api(self.dono).post(f"{ORDERS}{pedido_id}/mark-paid/")
 
         self.assertEqual(resposta.status_code, 200, resposta.data)
-        self.assertEqual(resposta.data["status"], "paid")
+        self.assertEqual(resposta.data["status"], "payment_confirmed")
         stock = self.estoque_de(self.caneca)
         self.assertEqual((stock.quantity, stock.reserved_quantity), (3, 0))
         self.assertEqual(self.api.post(f"{ORDERS}{pedido_id}/cancel/").status_code, 400)  # pago não cancela
@@ -125,7 +146,7 @@ class PedidoTests(CompraTestCase):
     def test_cliente_ve_so_os_proprios_pedidos_e_equipe_ve_todos(self):
         self.comprar((self.caneca, 1))
         outro = get_user_model().objects.create_user(
-            email="outro@email.com", password="senha-forte-123", cpf="10000000003", name="O", surname="C"
+            email="outro@email.com", password="senha-forte-123", cpf="39053344705", name="O", surname="C"
         )
         outro_api = self.cliente_api(outro)
         outro_api.post(f"{CART}items/", {"product": self.prato.id, "quantity": 1})

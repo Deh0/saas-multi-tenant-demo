@@ -12,7 +12,7 @@ ENV/
 .env example
 env example
 .envv
-
+.vscode
 
 # Django
 *.log

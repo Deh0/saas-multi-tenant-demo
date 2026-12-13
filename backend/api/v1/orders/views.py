@@ -24,7 +24,7 @@ class CartViewSet(viewsets.ViewSet):
     """Carrinho do usuário logado, na loja acessada.
 
     GET    /api/v1/orders/cart/                  -> ver o carrinho
-    POST   /api/v1/orders/cart/items/            -> adicionar {product, quantity}
+    POST   /api/v1/orders/cart/items/            -> adicionar {variant, quantity} (ou {product, quantity})
     PATCH  /api/v1/orders/cart/items/{id}/       -> alterar {quantity}
     DELETE /api/v1/orders/cart/items/{id}/       -> remover
     POST   /api/v1/orders/cart/checkout/         -> finalizar a compra (gera o pedido)
@@ -43,7 +43,7 @@ class CartViewSet(viewsets.ViewSet):
         entrada = AddItemSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         try:
-            services.adicionar_item(request.user, entrada.validated_data["product"], entrada.validated_data["quantity"])
+            services.adicionar_item(request.user, entrada.validated_data["variant"], entrada.validated_data["quantity"])
         except services.RegraDeNegocio as e:
             return erro(str(e))
         return Response(self.carrinho(request), status=status.HTTP_201_CREATED)
@@ -98,7 +98,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     - Cliente: vê apenas os próprios pedidos e pode cancelar enquanto aguardam pagamento.
     - Equipe da loja: vê todos os pedidos da loja e confirma pagamentos.
-    Filtro: ?status=awaiting_payment|paid|cancelled
+    Filtro: ?status=awaiting_payment|payment_confirmed|canceled|...
     """
 
     serializer_class = OrderSerializer
@@ -106,7 +106,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     def get_queryset(self):
         qs = (
-            Order.objects.select_related("user", "delivery_address")
+            Order.objects.select_related("user")
             .prefetch_related("items", "history", "payments", "shippings", "invoices")
             .order_by("-created_at")
         )

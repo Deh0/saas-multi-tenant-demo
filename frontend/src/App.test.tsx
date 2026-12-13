@@ -25,8 +25,9 @@ const caneca = {
   status: 'active',
   category: null,
   category_name: null,
-  images: [],
+  primary_image: null,
   available_stock: 3,
+  variants: [{ id: 10, sku: 'CAN', color: null, size: null, final_price: '29.90', available_stock: 3 }],
 };
 
 beforeEach(() => {

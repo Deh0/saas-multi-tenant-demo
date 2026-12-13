@@ -8,7 +8,7 @@ URL = "/api/v1/inventory/stocks/"
 class EstoqueAPITests(LojaTestCase):
     def setUp(self):
         super().setUp()
-        self.produto = Product.objects.create(tenant=self.tenant, name="Caneca", sku="CAN-1", slug="caneca", price="10")
+        self.produto = Product.objects.create(name="Caneca", sku="CAN-1", slug="caneca", price="10")
         self.equipe = self.cliente_api(self.dono)
 
     def mover(self, tipo, quantidade, **extra):

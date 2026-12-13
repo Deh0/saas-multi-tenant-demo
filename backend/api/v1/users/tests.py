@@ -11,7 +11,7 @@ class AutenticacaoTests(LojaTestCase):
                 "password": "uma-senha-boa-123",
                 "name": "Nova",
                 "surname": "Cliente",
-                "cpf": "123",
+                "cpf": "123.456.789-09",  # com máscara: o model guarda só os dígitos
             },
         )
         self.assertEqual(cadastro.status_code, 201, cadastro.data)
@@ -32,6 +32,25 @@ class AutenticacaoTests(LojaTestCase):
         )
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("password", resposta.data)
+
+    def test_cpf_invalido_e_recusado(self):
+        resposta = self.cliente_api().post(
+            "/api/v1/auth/register/",
+            {"email": "x@email.com", "password": "uma-senha-boa-123", "name": "X", "surname": "Y",
+             "cpf": "111.111.111-11"},
+        )
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("cpf", resposta.data)
+
+    def test_cpf_repetido_com_mascara_e_recusado(self):
+        # O dono da loja de teste tem o CPF 52998224725 (gravado sem máscara).
+        resposta = self.cliente_api().post(
+            "/api/v1/auth/register/",
+            {"email": "x@email.com", "password": "uma-senha-boa-123", "name": "X", "surname": "Y",
+             "cpf": "529.982.247-25"},
+        )
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("cpf", resposta.data)
 
     def test_me_indica_equipe_da_loja(self):
         self.assertTrue(self.cliente_api(self.dono).get("/api/v1/auth/me/").data["is_tenant_staff"])
