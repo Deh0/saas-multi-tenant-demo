@@ -182,7 +182,3 @@ CORS_ALLOWED_ORIGIN_REGEXES = []
 # Chave para criptografar credenciais das lojas no banco (apps/shared/core/fields.py).
 # Gere com: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default=None)
-
-# URL pública do site, usada para montar a URL dos webhooks (avisos automáticos) que o
-# Mercado Pago chama. Ex.: https  -> https://lojax.minhaplataforma.com.br/api/v1/payments/webhooks/...
-PUBLIC_URL_SCHEME = config('PUBLIC_URL_SCHEME', default='https')

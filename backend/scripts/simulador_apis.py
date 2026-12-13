@@ -16,6 +16,7 @@ Comportamento:
 - Cartão: o formulário do Mercado Pago (Brick) precisa das credenciais de teste reais;
   com o simulador, use o Pix.
 - Pix: fica "pendente" e é aprovado na 2ª consulta (a tela consulta a cada 5 segundos).
+- Simula a API de Orders do Mercado Pago (/v1/orders), a mesma que o projeto usa.
 - NF-e: fica "processando" ao emitir e "autorizada" ao clicar em Atualizar.
 """
 
@@ -65,26 +66,30 @@ class H(BaseHTTPRequestHandler):
         corpo = self._body()
         p = self.path.split("?")[0]
         LOG.append((self.command, self.path, corpo))
-        if p == "/v1/payments":
-            pid = 1000 + len(ESTADO["pagamentos"])
-            pix = corpo.get("payment_method_id") == "pix"
-            dados = {
-                "id": pid,
-                "status": "pending" if pix else "approved",
-                "status_detail": "pending_waiting_transfer" if pix else "accredited",
-                "payment_method_id": corpo.get("payment_method_id"),
-                "installments": corpo.get("installments", 1),
-                "external_reference": corpo.get("external_reference"),
-                "transaction_amount": corpo.get("transaction_amount"),
-            }
+        if p == "/v1/orders":  # API de Orders do Mercado Pago
+            oid = f"ORDSIM{1000 + len(ESTADO['pagamentos'])}"
+            pagamento = corpo["transactions"]["payments"][0]
+            metodo = dict(pagamento["payment_method"])
+            pix = metodo.get("id") == "pix"
+            status, detalhe = ("action_required", "waiting_transfer") if pix else ("processed", "accredited")
             if pix:
-                dados["point_of_interaction"] = {
-                    "transaction_data": {
-                        "qr_code": "00020126580014br.gov.bcb.pix0136pix-falso-de-teste5204000053039865802BR",
-                        "qr_code_base64": png_qr(),
-                    }
-                }
-            ESTADO["pagamentos"][str(pid)] = dados
+                metodo.update(
+                    qr_code="00020126580014br.gov.bcb.pix0136pix-falso-de-teste5204000053039865802BR",
+                    qr_code_base64=png_qr(),
+                )
+            dados = {
+                "id": oid,
+                "status": status,
+                "status_detail": detalhe,
+                "external_reference": corpo.get("external_reference"),
+                "total_amount": corpo.get("total_amount"),
+                "transactions": {
+                    "payments": [
+                        {"id": f"PAY{oid}", "status": status, "status_detail": detalhe, "payment_method": metodo}
+                    ]
+                },
+            }
+            ESTADO["pagamentos"][oid] = dados
             return self._send(201, dados)
         if p == "/v2/nfe":
             ref = self.path.split("ref=")[1]
@@ -112,12 +117,13 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]
         LOG.append((self.command, self.path, None))
-        if p.startswith("/v1/payments/"):
-            pid = p.rsplit("/", 1)[1]
-            dados = dict(ESTADO["pagamentos"][pid])
-            n = ESTADO["consultas"][pid] = ESTADO["consultas"].get(pid, 0) + 1
-            if n >= 2:
-                dados.update(status="approved", status_detail="accredited")  # o Pix "cai" na 2ª consulta
+        if p.startswith("/v1/orders/"):
+            oid = p.rsplit("/", 1)[1]
+            dados = json.loads(json.dumps(ESTADO["pagamentos"][oid]))
+            n = ESTADO["consultas"][oid] = ESTADO["consultas"].get(oid, 0) + 1
+            if n >= 2:  # o Pix "cai" na 2ª consulta
+                dados.update(status="processed", status_detail="accredited")
+                dados["transactions"]["payments"][0].update(status="processed", status_detail="accredited")
             return self._send(200, dados)
         if p.startswith("/v2/nfe/"):
             return self._send(

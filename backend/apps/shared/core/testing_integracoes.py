@@ -102,12 +102,30 @@ class IntegracoesTestCase(LojaTestCase):
         self.assertEqual(resposta.status_code, 201, resposta.data)
         return resposta.data
 
-    def mp_pagamento(self, status="approved", detalhe="accredited", pagamento_id=999, metodo="master", **extra):
+    def mp_order(self, status="processed", detalhe="accredited", order_id="ORD999", metodo="visa", **pagamento):
+        """Resposta da API de Orders do Mercado Pago (formato observado no sandbox)."""
+        tipo = "bank_transfer" if metodo == "pix" else "credit_card"
         return {
-            "id": pagamento_id,
+            "id": order_id,
             "status": status,
             "status_detail": detalhe,
-            "payment_method_id": metodo,
-            "installments": 1,
-            **extra,
+            "external_reference": "1",
+            "transactions": {
+                "payments": [
+                    {
+                        "id": f"PAY-{order_id}",
+                        "status": status,
+                        "status_detail": detalhe,
+                        "payment_method": {"id": metodo, "type": tipo, "installments": 1, **pagamento},
+                    }
+                ]
+            },
+        }
+
+    def mp_recusa(self, detalhe="rejected_by_issuer"):
+        """Erro que a API de Orders devolve quando o cartão é recusado."""
+        return {
+            "errors": [
+                {"code": "failed", "message": "The following transactions failed", "details": [f"PAY01: {detalhe}"]}
+            ]
         }

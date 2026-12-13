@@ -51,16 +51,24 @@ Com o simulador, use o **Pix**: o formulário de cartão depende do Mercado Pago
 Remova as três variáveis `*_API_URL` do `.env` e configure, no painel da loja:
 
 ### Mercado Pago
-1. Crie uma aplicação em **Mercado Pago Developers → Suas integrações**
-   (tipo: pagamentos online, checkout transparente).
-2. Em **Credenciais de teste**, copie a *Public key* e o *Access token* (começam com `TEST-`).
-3. Para testar o cartão, use os **cartões de teste** da documentação do Mercado Pago. O nome
-   do titular define o resultado: `APRO` aprova; `OTHE` recusa.
-4. **Webhooks** (opcional em desenvolvimento): configure a URL
-   `https://<domínio da loja>/api/v1/payments/webhooks/mercadopago/` e copie a
-   **assinatura secreta** para o campo "Assinatura secreta (webhooks)". Em `localhost` o
-   Mercado Pago não consegue chamar o seu computador; por isso a tela do Pix também
-   consulta o status sozinha a cada 5 segundos.
+O projeto usa a **API de Orders** (`/v1/orders`). Aplicações de Checkout Transparente criadas
+recentemente recebem credenciais de teste no formato `APP_USR-...` que **só funcionam nessa
+API**: na API antiga (`/v1/payments`) elas respondem 401 "Unauthorized use of live credentials".
+
+1. Crie uma aplicação em **Mercado Pago Developers → Suas integrações**, do tipo
+   **Checkout Transparente**.
+2. Em **Credenciais de teste**, copie a *Public key* e o *Access token*.
+3. Em **Contas de teste**, crie uma conta **Compradora** e, de preferência, use o e-mail dela
+   (`test_user_...@testuser.com`) ao comprar na loja.
+4. Para testar o cartão, use os **cartões de teste** do Mercado Pago. O nome do titular define
+   o resultado: `APRO` aprova; `OTHE` recusa. Use o **Visa 4235 6477 2802 5682** (CVV 123,
+   validade futura): o Mastercard de teste da documentação responde 422 na API de Orders.
+5. **Webhooks:** na API de Orders, a URL **não** vai em cada pagamento; ela é configurada no
+   painel, em **Suas integrações → sua aplicação → Webhooks**, com o evento **Order**:
+   `https://<domínio da loja>/api/v1/payments/webhooks/mercadopago/`. Copie a
+   **assinatura secreta** para o campo "Assinatura secreta (webhooks)" no painel da loja.
+   Em `localhost` o Mercado Pago não consegue chamar o seu computador; por isso a tela do
+   Pix também consulta o status sozinha a cada 5 segundos.
 
 ### Focus NFe
 1. Crie uma conta na Focus NFe e cadastre a empresa (CNPJ, endereço e certificado digital A1).
@@ -84,11 +92,13 @@ Remova as três variáveis `*_API_URL` do `.env` e configure, no painel da loja:
 
 ## ⚠️ O que ainda precisa ser validado nos sandboxes
 
-Esta integração foi escrita e testada com as APIs **simuladas** (68 testes automáticos e um
-teste completo no navegador com o simulador). O ambiente onde ela foi desenvolvida não tinha
-acesso às APIs nem à documentação oficial, então **os nomes de campos não puderam ser
-conferidos com a documentação atual**. Antes de ir para produção, faça uma compra de teste em
-cada sandbox e confira:
+**Mercado Pago: validado no sandbox (12/2026).** Cartão aprovado (pedido vira "pago"), cartão
+recusado (mensagem amigável e tentativa registrada) e Pix (QR Code e "copia e cola") funcionaram
+passando pelo código do projeto. Falta só o webhook, que precisa de um domínio público.
+
+Focus NFe e Melhor Envio foram testados apenas com as APIs **simuladas**; os nomes de campos
+ainda não foram conferidos com a documentação atual. Antes de ir para produção, faça uma
+compra de teste em cada sandbox e confira:
 
 - **Focus NFe:** se a nota é autorizada em homologação. Se a SEFAZ rejeitar por algum campo,
   o motivo aparece no painel (passe o mouse sobre o status). Todos os campos estão em um só
@@ -96,8 +106,9 @@ cada sandbox e confira:
   indicador de intermediador (vendas pela internet), que talvez precise ser enviado.
 - **Melhor Envio:** se a etiqueta é gerada; os campos estão em `gerar_etiqueta()`, em
   `apps/modules/shipping/services.py`.
-- **Mercado Pago:** se o webhook é aceito com a assinatura secreta; a validação está em
-  `assinatura_webhook_valida()`, em `apps/integrations/mercadopago/client.py`.
+- **Mercado Pago:** se o webhook (evento Order) é aceito com a assinatura secreta, depois do
+  deploy; a validação está em `assinatura_webhook_valida()`, em
+  `apps/integrations/mercadopago/client.py`.
 
 ## Limitações conhecidas (próximos passos)
 

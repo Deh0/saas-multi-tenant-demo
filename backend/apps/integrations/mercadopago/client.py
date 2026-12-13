@@ -1,14 +1,20 @@
-"""Cliente da API de Pagamentos do Mercado Pago (Checkout Transparente).
+"""Cliente da API de Orders do Mercado Pago (Checkout Transparente).
 
 Checkout transparente = o cliente paga SEM sair da loja:
 1. No navegador, o SDK do Mercado Pago (Card Payment Brick) coleta os dados do cartão e
    gera um TOKEN. O número do cartão nunca passa pelo nosso servidor (isso nos livra
    de boa parte das exigências de segurança do padrão PCI).
-2. O backend envia o token + o valor do pedido para POST /v1/payments.
-3. Para Pix, o backend cria o pagamento e recebe o QR Code para mostrar na tela.
-4. O Mercado Pago avisa mudanças de status pelo webhook (notification_url).
+2. O backend cria uma "order" (POST /v1/orders) com o token, ou com Pix, e o valor do pedido.
+3. Para Pix, a resposta traz o QR Code para mostrar na tela.
+4. O Mercado Pago avisa mudanças pelo webhook do tipo "order", cuja URL é configurada no
+   painel do Mercado Pago (Suas integrações > Webhooks), e não em cada requisição.
 
-Documentação: https://www.mercadopago.com.br/developers/pt/docs/checkout-api/landing
+Por que Orders, e não a API antiga de Payments (/v1/payments)? Aplicações de Checkout
+Transparente criadas recentemente recebem credenciais que só são aceitas pela API de
+Orders; na API antiga, elas respondem 401 "Unauthorized use of live credentials".
+(Verificado no sandbox em 12/2026.)
+
+Documentação: https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/overview
 """
 
 import hashlib
@@ -33,13 +39,13 @@ class MercadoPagoClient:
             headers["X-Idempotency-Key"] = idempotency_key
         return headers
 
-    def criar_pagamento(self, dados, idempotency_key):
+    def criar_order(self, dados, idempotency_key):
         return requisitar(
-            "Mercado Pago", "POST", f"{BASE_URL}/v1/payments", json=dados, headers=self._headers(idempotency_key)
+            "Mercado Pago", "POST", f"{BASE_URL}/v1/orders", json=dados, headers=self._headers(idempotency_key)
         )
 
-    def consultar_pagamento(self, payment_id):
-        return requisitar("Mercado Pago", "GET", f"{BASE_URL}/v1/payments/{payment_id}", headers=self._headers())
+    def consultar_order(self, order_id):
+        return requisitar("Mercado Pago", "GET", f"{BASE_URL}/v1/orders/{order_id}", headers=self._headers())
 
 
 def assinatura_webhook_valida(secret, x_signature, x_request_id, data_id):
