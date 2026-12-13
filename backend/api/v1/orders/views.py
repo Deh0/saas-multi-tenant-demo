@@ -6,7 +6,14 @@ from apps.modules.orders import services
 from apps.modules.orders.models import Order
 from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
 
-from .serializers import AddItemSerializer, CartSerializer, ChangeQuantitySerializer, OrderSerializer
+from .serializers import (
+    AddItemSerializer,
+    CartSerializer,
+    ChangeQuantitySerializer,
+    CheckoutSerializer,
+    OrderSerializer,
+    ShippingQuoteSerializer,
+)
 
 
 def erro(mensagem):
@@ -58,10 +65,29 @@ class CartViewSet(viewsets.ViewSet):
             return erro(str(e))
         return Response(self.carrinho(request))
 
+    @action(detail=False, methods=["post"], url_path="shipping-quote")
+    def shipping_quote(self, request):
+        """Opções de frete para o carrinho: POST {"cep": "01310100"}."""
+        entrada = ShippingQuoteSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            opcoes = services.cotar_frete(request.tenant, request.user, entrada.validated_data["cep"])
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(opcoes)
+
     @action(detail=False, methods=["post"])
     def checkout(self, request):
+        """Finaliza a compra: POST {"address": {...}, "shipping_service": <id da cotação>}."""
+        entrada = CheckoutSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
         try:
-            order = services.finalizar_compra(request.user)
+            order = services.finalizar_compra(
+                request.user,
+                tenant=request.tenant,
+                endereco=entrada.validated_data.get("address"),
+                servico_frete=entrada.validated_data.get("shipping_service"),
+            )
         except services.RegraDeNegocio as e:
             return erro(str(e))
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
@@ -79,7 +105,11 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        qs = Order.objects.select_related("user").prefetch_related("items", "history").order_by("-created_at")
+        qs = (
+            Order.objects.select_related("user", "delivery_address")
+            .prefetch_related("items", "history", "payments", "shippings", "invoices")
+            .order_by("-created_at")
+        )
         if not is_tenant_staff(self.request.user, self.request.tenant):
             qs = qs.filter(user=self.request.user)
         if self.request.query_params.get("status"):

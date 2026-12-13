@@ -33,6 +33,11 @@ class ProductSerializer(serializers.ModelSerializer):
             "short_description",
             "price",
             "status",
+            "ncm",
+            "weight",
+            "height",
+            "width",
+            "length",
             "category",
             "category_name",
             "collection",
@@ -43,6 +48,11 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
         # O tenant não vem do cliente: é definido pela view a partir do domínio acessado.
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_ncm(self, value):
+        if value and (not value.isdigit() or len(value) != 8):
+            raise serializers.ValidationError("O NCM deve ter 8 dígitos.")
+        return value
 
     def validate_price(self, value):
         if value < 0:

@@ -15,6 +15,9 @@ from decimal import Decimal
 from django.db import transaction
 
 from apps.modules.inventory import services as estoque
+from apps.modules.shipping import services as frete
+from apps.modules.shipping.models import Shipping
+from apps.shared.users.models import Address
 
 from .models import Cart, CartItem, Order, OrderHistory, OrderItem
 
@@ -81,9 +84,23 @@ def _registrar_historico(order, status):
     OrderHistory.objects.create(order=order, status=status)
 
 
+def cotar_frete(tenant, user, cep):
+    """Cota o frete dos itens do carrinho para o CEP informado."""
+    itens = [(i.product, i.quantity) for i in obter_carrinho(user).items.select_related("product")]
+    if not itens:
+        raise RegraDeNegocio("O carrinho está vazio.")
+    try:
+        return frete.cotar(tenant, cep, itens)
+    except frete.ErroFrete as erro:
+        raise RegraDeNegocio(str(erro)) from erro
+
+
 @transaction.atomic
-def finalizar_compra(user):
+def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
     """Transforma o carrinho em pedido e reserva o estoque.
+
+    endereco: dict com cep, street, number, complement, district, city, state.
+    servico_frete: ID do serviço escolhido na cotação (obrigatório se a loja usa o Melhor Envio).
 
     Tudo acontece em uma transação: se algum produto não tiver estoque, nada é
     gravado (nem o pedido, nem as reservas dos outros itens).
@@ -99,16 +116,43 @@ def finalizar_compra(user):
             raise RegraDeNegocio(f"O produto '{item.product.name}' não está mais disponível.")
         subtotal += item.product.price * item.quantity
 
-    frete = Decimal("0.00")  # frete e cupons ficam para depois do MVP
-    desconto = Decimal("0.00")
+    # Frete: se a loja usa o Melhor Envio, o endereço e o serviço são obrigatórios e o
+    # preço é cotado de novo aqui (nunca confiamos no preço enviado pelo navegador).
+    opcao_frete = None
+    if tenant is not None and frete.configuracao(tenant) is not None:
+        if not endereco or not servico_frete:
+            raise RegraDeNegocio("Informe o endereço de entrega e escolha uma opção de frete.")
+        try:
+            opcao_frete = frete.cotacao_do_servico(
+                tenant, endereco["cep"], [(i.product, i.quantity) for i in itens], servico_frete
+            )
+        except frete.ErroFrete as erro:
+            raise RegraDeNegocio(str(erro)) from erro
+
+    endereco_entrega = None
+    if endereco:
+        endereco_entrega = Address.objects.create(user=user, address_type="delivery", **endereco)
+
+    valor_frete = Decimal(opcao_frete["price"]) if opcao_frete else Decimal("0.00")
+    desconto = Decimal("0.00")  # cupons ficam para depois
     order = Order.objects.create(
         user=user,
+        delivery_address=endereco_entrega,
         status=AGUARDANDO_PAGAMENTO,
         subtotal_price=subtotal,
-        freight_value=frete,
+        freight_value=valor_frete,
         discount_value=desconto,
-        total_price=subtotal + frete - desconto,
+        total_price=subtotal + valor_frete - desconto,
     )
+    if opcao_frete:
+        Shipping.objects.create(
+            order=order,
+            shipping_method=f"{opcao_frete['company']} {opcao_frete['name']}".strip(),
+            carrier=opcao_frete["company"],
+            service_id=opcao_frete["id"],
+            price=valor_frete,
+            delivery_days=opcao_frete["delivery_days"],
+        )
 
     for item in itens:
         try:
