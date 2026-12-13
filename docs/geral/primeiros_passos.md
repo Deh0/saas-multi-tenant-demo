@@ -566,6 +566,36 @@ Você pode visualizar dentro dos apps em `models.py` o que possui dentro, está 
 O recomendado é você ler a documentação, ou até mesmo criar uma que condiz mais com a sua ideia do que deseja fazer, e desenvolver os seus próprios modelos de dados. A modelagem é indispensável neste projeto, por ele se tratar de uma plataforma SaaS, onde realmente precisa de muita constância, já que uma coisa errada ou faltante, pode gerar em erros desnecessários o que resulta em perdas de horas de desenvolvimento. 
 
 ## 12° Realizar as migrações dos modelos da forma correta para multi-tenant:
+Antes de realizar as migrações dos modelos devemos criar os nossos bancos de dados e suas permissões no PostgreSQL. Para isso você precisa instalar o PostgreSQL e em seguida você terá um aplicativo que se chama "PgAdmin", ele serve para você administrar os seus bancos de dados, você pode possuir vários bancos de diferentes projetos onde todos podem ficar armazenados no mesmo servidor, podem ter a mesma porta já que seria a mesma instância do PostgreSQL. 
+
+Então para criar um banco de dados você pode acessar a Query Tool do banco postgres da seguinte forma:
+
+> CREATE DATABASE nome_do_seu_banco_de_dados; 
+
+Você pode dar o nome que você desejar para o seu banco de dados. 
+
+A criação do usuário é muito importante.
+
+> CREATE USER nome_do_seu_usuario WITH PASSWORD 'sua_senha_forte';
+
+> REVOKE ALL ON DATABASE nome_do_seu_banco_de_dados FROM PUBLIC;
+
+> GRANT CONNECT ON DATABASE nome_do_seu_banco_de_dados TO nome_do_seu_usuario;
+
+> ALTER USER nome_do_seu_usuario WITH NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+
+Agora saindo do postegres e indo direto para a Query Tool do seu banco de dados que você acabou de criar: 
+
+> GRANT ALL PRIVILEGES ON SCHEMA public TO nome_do_seu_usuario;
+
+> ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO nome_do_seu_usuario;
+
+> ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO nome_do_seu_usuario;
+
+
+
+
 A forma como você realizar as migrações dos seus modelos, tanto modelos públicos como modelos modelos compartilhados, vai dizer se realmente vai existir separação de dados entre tenants ou se os dados não estão extremamente seguros. A nossa abordagem desse projeto é criar um SaaS, onde cada empresa possui os seus próprios dados e as outras empresas cadastradas nesse SaaS não podem acessar os dados de terceiros, para isso acontecer precisa ser feita uma boa separação, e isso começa no momento das migrações dos modelos, que devem seguir alguma regras. 
 
 `python manage.py makemigrations` - 

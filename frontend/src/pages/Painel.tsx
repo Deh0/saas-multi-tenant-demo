@@ -135,7 +135,7 @@ function AbaProdutos() {
 
   const alternarStatus = (produto: Product) =>
     executar(
-      () => catalogApi.updateProduct(produto.id, { status: produto.status === 'active' ? 'inactive' : 'active' }),
+      () => catalogApi.updateProduct(produto.slug, { status: produto.status === 'active' ? 'inactive' : 'active' }),
       'Status atualizado.',
     );
 
@@ -321,7 +321,9 @@ function AbaEstoque() {
           {estoques.map((s) => (
             <tr key={s.id} className={s.low_stock ? 'alerta' : ''}>
               <td>
-                {s.product_name} <small>({s.product_sku})</small>
+                {s.product_name}
+                {(s.color || s.size) && ` — ${[s.color, s.size].filter(Boolean).join(' / ')}`}{' '}
+                <small>({s.product_sku})</small>
               </td>
               <td>{s.quantity}</td>
               <td>{s.reserved_quantity}</td>
@@ -403,12 +405,16 @@ function AbaPedidos() {
         <tbody>
           {pedidos.map((p) => {
             const nota = p.invoice;
-            const pago = p.status === 'paid';
+            const pago = p.status === 'payment_confirmed';
             return (
               <tr key={p.id}>
                 <td>{p.id}</td>
                 <td>{p.customer_email}</td>
-                <td>{p.items.map((i) => `${i.quantity}x ${i.product_name_snapshot}`).join(', ')}</td>
+                <td>
+                  {p.items
+                    .map((i) => `${i.quantity}x ${i.product_name_snapshot}${i.variant_snapshot ? ` (${i.variant_snapshot})` : ''}`)
+                    .join(', ')}
+                </td>
                 <td>{formatarPreco(p.total_price)}</td>
                 <td>
                   <span className={`status ${p.status}`}>{STATUS_PEDIDO[p.status]}</span>

@@ -1,28 +1,54 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from django.utils.translation import gettext_lazy as _
+from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
-from .models import User
+from .models import Address, Employee, LGPDConsent, Role, User, UserMaster
+
+
+class UserCreateForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("email", "cpf", "name", "surname")
+
+
+class UserEditForm(UserChangeForm):
+    class Meta(UserChangeForm.Meta):
+        model = User
+        fields = "__all__"
+
+
+class EmployeeInline(admin.StackedInline):
+    model = Employee
+    extra = 0
+    fk_name = "user"
 
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    # O UserAdmin padrão espera o campo username; ajustamos para o login por e-mail.
-    ordering = ["email"]
-    list_display = ["email", "name", "surname", "cpf", "is_staff", "is_active"]
-    search_fields = ["email", "name", "surname", "cpf"]
+    form = UserEditForm
+    add_form = UserCreateForm
+    ordering = ("email",)
+    list_display = ("email", "name", "surname", "cpf", "is_staff", "is_active")
+    search_fields = ("email", "name", "surname", "cpf")
+    readonly_fields = ("last_login", "created_at", "updated_at")
+    inlines = [EmployeeInline]
+
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        (_("Dados pessoais"), {"fields": ("name", "surname", "cpf", "phone_number", "date_of_birth")}),
-        (_("Permissões"), {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
-        (_("Datas"), {"fields": ("last_login", "date_joined")}),
+        ("Dados pessoais", {"fields": ("cpf", "name", "surname", "phone_number", "date_of_birth")}),
+        ("Acesso", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        ("Segurança", {"fields": ("email_verified_at", "failed_login_attempts", "locked_until")}),
+        ("Datas", {"fields": ("last_login", "created_at", "updated_at")}),
     )
     add_fieldsets = (
-        (
-            None,
-            {
-                "classes": ("wide",),
-                "fields": ("email", "name", "surname", "cpf", "password1", "password2"),
-            },
-        ),
+        (None, {
+            "classes": ("wide",),
+            "fields": ("email", "cpf", "name", "surname", "password1", "password2"),
+        }),
     )
+
+
+admin.site.register(Address)
+admin.site.register(Role)
+admin.site.register(UserMaster)
+admin.site.register(LGPDConsent)

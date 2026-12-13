@@ -9,7 +9,7 @@ import json
 
 import responses
 
-from apps.modules.catalog.models import Product
+from apps.modules.catalog.models import Product, ProductDetail
 from apps.modules.inventory import services as estoque
 from apps.modules.nfe.models import FiscalInformation
 from apps.modules.payments.models import PaymentSettings
@@ -74,10 +74,11 @@ class IntegracoesTestCase(LojaTestCase):
             state="SP",
             focus_token="token-focus",
         )
-        self.caneca = Product.objects.create(
-            tenant=self.tenant, name="Caneca", sku="CAN", slug="caneca", price="30.00", ncm="69120000", weight="0.4"
-        )
-        estoque.movimentar(self.caneca, "entry", 10)
+        self.caneca = Product.objects.create(name="Caneca", sku="CAN", slug="caneca", price="30.00", ncm="69120000")
+        # Peso e medidas ficam no ProductDetail (usados na cotação de frete)
+        ProductDetail.objects.create(product=self.caneca, full_description="Caneca de cerâmica", weight="0.4")
+        self.caneca_padrao = estoque.variacao_padrao(self.caneca)
+        estoque.movimentar(self.caneca_padrao, "entry", 10)
         self.api = self.cliente_api(self.cliente)
 
     # ----------------------------------------------------------------- utilitários

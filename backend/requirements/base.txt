@@ -1,14 +1,19 @@
+# Dependências usadas em TODOS os ambientes (dev, testes e produção)
 asgiref==3.11.1
-Django==4.2.16
-django-filter==24.3
-django-tenants==3.5.0
+Django==5.2.19
+django-cors-headers==4.9.0
+django-filter==25.1
+django-tenants==4.0.7
 djangorestframework==3.17.1
+djangorestframework_simplejwt==5.5.1
+drf-spectacular==0.30.0
 Markdown==3.10.2
-psycopg2-binary==2.9.11
+pillow==13.0.0
+psycopg2-binary==2.9.13
 python-decouple==3.8
 sqlparse==0.5.5
 tzdata==2026.2
-djangorestframework-simplejwt==5.5.1
-django-cors-headers==4.6.0
+# Integrações externas (Mercado Pago, Focus NFe, Melhor Envio)
 requests==2.34.2
+# Criptografia das credenciais das lojas no banco (apps/shared/core/fields.py)
 cryptography==51.0.1

@@ -1,3 +1,4 @@
+# Ferramentas de desenvolvimento e testes (instale junto com base.txt)
 black==24.8.0
 isort==5.13.2
 flake8==7.1.1
@@ -5,4 +6,5 @@ pytest==8.3.2
 pytest-django==4.11.1
 django-debug-toolbar==4.4.5
 django-extensions==3.2.3
+# Simula as APIs externas nos testes, sem chamar a internet
 responses==0.26.3

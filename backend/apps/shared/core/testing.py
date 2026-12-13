@@ -1,9 +1,11 @@
 """Utilitários para os testes da API.
 
-O `TenantTestCase` do django-tenants cria um tenant de teste (com schema próprio
-no PostgreSQL) e um domínio para ele. Aqui acrescentamos:
-- os dados obrigatórios do nosso model Tenant;
-- um dono da loja (equipe) e um cliente comum;
+O `TenantTestCase` do django-tenants cria um tenant de teste e um domínio para ele.
+Aqui acrescentamos:
+- os dados obrigatórios do nosso model Tenant (inclusive o plano);
+- a criação explícita do schema (Tenant.auto_create_schema = False);
+- um dono da loja (equipe) e um cliente comum, criados NO SCHEMA DA LOJA
+  (cada loja tem a própria tabela de usuários);
 - um APIClient do DRF que já envia o domínio da loja no cabeçalho Host,
   que é como o django-tenants descobre qual tenant está sendo acessado.
 """
@@ -14,8 +16,15 @@ from django_tenants.test.cases import TenantTestCase
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.test import APIClient
 
-from apps.shared.tenants.models import DomainTenant, Tenant
+from apps.shared.tenants.models import DomainTenant, Plan, Tenant
 from apps.shared.users.models import UserMaster
+
+
+def plano_de_teste():
+    plano, _ = Plan.objects.get_or_create(
+        code="teste", defaults={"name": "Plano de Teste", "user_limit": None, "product_limit": None}
+    )
+    return plano
 
 
 class LojaTestCase(TenantTestCase):
@@ -23,6 +32,14 @@ class LojaTestCase(TenantTestCase):
     def setup_tenant(cls, tenant):
         tenant.corporate_name = "Loja Teste"
         tenant.email = "contato@lojateste.com"
+        tenant.plan = plano_de_teste()
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Nosso Tenant não cria o schema sozinho no save(); criamos aqui.
+        cls.tenant.create_schema(check_if_exists=True, verbosity=0)
+        connection.set_tenant(cls.tenant)
 
     def setUp(self):
         super().setUp()
@@ -30,12 +47,13 @@ class LojaTestCase(TenantTestCase):
         # (ex.: ao acessar a "outra loja"). Voltamos para a loja de teste antes de cada teste.
         connection.set_tenant(self.tenant)
         User = get_user_model()
+        # Usuários criados aqui ficam na tabela de usuários DO SCHEMA DA LOJA.
         self.dono = User.objects.create_user(
-            email="dono@lojateste.com", password="senha-forte-123", cpf="10000000001", name="Dona", surname="Loja"
+            email="dono@lojateste.com", password="senha-forte-123", cpf="52998224725", name="Dona", surname="Loja"
         )
-        UserMaster.objects.create(user=self.dono, tenant=self.tenant, is_primary=True)
+        UserMaster.objects.create(user=self.dono, is_primary=True)
         self.cliente = User.objects.create_user(
-            email="cliente@email.com", password="senha-forte-123", cpf="10000000002", name="Cli", surname="Ente"
+            email="cliente@email.com", password="senha-forte-123", cpf="11144477735", name="Cli", surname="Ente"
         )
         self.api = self.cliente_api()
 
@@ -53,7 +71,11 @@ class LojaTestCase(TenantTestCase):
         teste roda dentro de uma transação, o schema criado é desfeito ao final.
         """
         with schema_context(get_public_schema_name()):
-            outra = Tenant(schema_name="outra_loja", corporate_name="Outra Loja", email="outra@loja.com")
+            outra = Tenant(
+                schema_name="outra_loja", corporate_name="Outra Loja", email="outra@loja.com", plan=self.tenant.plan
+            )
             outra.save()
-            DomainTenant.objects.create(domain=dominio, tenant=outra, is_main=True)
+            DomainTenant.objects.create(domain=dominio, tenant=outra, is_primary=True)
+            outra.create_schema(check_if_exists=True, verbosity=0)
+        connection.set_tenant(self.tenant)
         return outra

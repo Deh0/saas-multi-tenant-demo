@@ -5,9 +5,16 @@
 # (catálogo, carrinho, pedidos) NÃO ficam aqui, porque as tabelas delas só existem
 # nos schemas das lojas.
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path
 
+
+def home(request):
+    return HttpResponse("Bribatti SaaS - Plataforma em desenvolvimento")
+
+
 urlpatterns = [
+    path("", home, name="home"),
     path("admin/", admin.site.urls),  # admin da plataforma: planos, lojas, domínios
-    path("", include("apps.shared.tenants.urls")),
+    path("tenants/", include("apps.shared.tenants.urls")),
 ]

@@ -1,26 +1,37 @@
 """Permissões da API que levam em conta o tenant (a loja) acessado.
 
-Os usuários ficam no schema público, ou seja, são compartilhados entre todas as
-lojas. Por isso, estar logado NÃO basta para alterar dados de uma loja: o usuário
-precisa fazer parte da equipe DAQUELA loja, como master (UserMaster) ou
-funcionário (Employee).
+Cada loja tem a PRÓPRIA tabela de usuários, no schema dela (o app "users" está
+em SHARED_APPS e também em TENANT_APPS). Por isso:
+
+- o usuário autenticado numa requisição sempre vem do schema da loja acessada;
+- o token JWT guarda o schema em que foi emitido e só é aceito nele
+  (apps/shared/users/tenant_jwt.py), já que os IDs se repetem entre schemas;
+- estar logado NÃO basta para alterar dados da loja: o usuário precisa ser da
+  equipe (UserMaster ou Employee ativo). Clientes também são usuários da loja.
 """
 
+from django.db import connection
 from rest_framework import permissions
 
 
-def is_tenant_staff(user, tenant):
-    """Retorna True se o usuário faz parte da equipe ativa do tenant."""
-    if not user or not user.is_authenticated or tenant is None:
+def is_tenant_staff(user, tenant=None):
+    """Retorna True se o usuário faz parte da equipe ativa da loja acessada.
+
+    `tenant` é mantido por compatibilidade com as views: a consulta já roda no
+    schema da loja, onde UserMaster/Employee só têm a equipe daquela loja.
+    """
+    if not user or not user.is_authenticated:
         return False
+    if tenant is not None and connection.schema_name != tenant.schema_name:
+        return False  # proteção extra: a conexão precisa estar no schema da loja acessada
     if user.is_superuser:
         return True
     # Import aqui dentro para evitar import circular durante o carregamento dos apps.
     from apps.shared.users.models import Employee, UserMaster
 
     return (
-        UserMaster.objects.filter(user=user, tenant=tenant, status="active").exists()
-        or Employee.objects.filter(user=user, tenant=tenant, status="active").exists()
+        UserMaster.objects.filter(user=user, status="active").exists()
+        or Employee.objects.filter(user=user, status="active").exists()
     )
 
 

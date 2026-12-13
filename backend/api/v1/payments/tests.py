@@ -24,7 +24,7 @@ class PagamentoTestCase(IntegracoesTestCase):
         self.base = f"/api/v1/payments/orders/{self.pedido['id']}"
 
     def estoque(self):
-        return Stock.objects.get(product=self.caneca, product_variant__isnull=True)
+        return Stock.objects.get(product_variant=self.caneca_padrao)
 
 
 class CartaoTests(PagamentoTestCase):
@@ -40,7 +40,7 @@ class CartaoTests(PagamentoTestCase):
             resposta = self.api.post(f"{self.base}/card/", BRICK, format="json")
 
         self.assertEqual(resposta.status_code, 200, resposta.data)
-        self.assertEqual(resposta.data["order"]["status"], "paid")
+        self.assertEqual(resposta.data["order"]["status"], "payment_confirmed")
         enviado = self.corpo(self.chamadas(f"{MP}/v1/orders")[0])
         self.assertEqual(enviado["total_amount"], "82.50")  # total do pedido, calculado no servidor
         pagamento = enviado["transactions"]["payments"][0]
@@ -95,7 +95,7 @@ class CartaoTests(PagamentoTestCase):
         from django.contrib.auth import get_user_model
 
         return get_user_model().objects.create_user(
-            email="outro@email.com", password="senha-forte-123", cpf="10000000099", name="O", surname="U"
+            email="outro@email.com", password="senha-forte-123", cpf="86288366757", name="O", surname="U"
         )
 
 
@@ -132,7 +132,7 @@ class PixTests(PagamentoTestCase):
 
         resposta = self.api.get(f"{self.base}/status/")
 
-        self.assertEqual(resposta.data["status"], "paid")
+        self.assertEqual(resposta.data["status"], "payment_confirmed")
 
 
 class WebhookTests(PagamentoTestCase):
@@ -165,7 +165,7 @@ class WebhookTests(PagamentoTestCase):
         )
 
         self.assertEqual(resposta.status_code, 200)
-        self.assertEqual(Order.objects.get(pk=self.pedido["id"]).status, "paid")
+        self.assertEqual(Order.objects.get(pk=self.pedido["id"]).status, "payment_confirmed")
 
     def test_webhook_com_assinatura_falsa_e_recusado(self):
         resposta = self.cliente_api().post(

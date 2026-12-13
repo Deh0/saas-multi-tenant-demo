@@ -52,7 +52,8 @@ export default function MeusPedidos() {
             <ul>
               {pedido.items.map((item) => (
                 <li key={item.id}>
-                  {item.quantity}x {item.product_name_snapshot} — {formatarPreco(item.subtotal)}
+                  {item.quantity}x {item.product_name_snapshot}
+                  {item.variant_snapshot ? ` (${item.variant_snapshot})` : ''} — {formatarPreco(item.subtotal)}
                 </li>
               ))}
             </ul>

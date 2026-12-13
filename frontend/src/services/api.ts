@@ -152,7 +152,8 @@ export const catalogApi = {
   products: (params: { search?: string; category?: number | string; page?: number } = {}) =>
     request<Paginated<Product>>(`/api/v1/catalog/products/${query(params)}`),
   createProduct: (dados: Partial<Product>) => post<Product>('/api/v1/catalog/products/', dados),
-  updateProduct: (id: number, dados: Partial<Product>) => patch<Product>(`/api/v1/catalog/products/${id}/`, dados),
+  // Produtos são buscados e alterados pelo slug (lookup_field da API)
+  updateProduct: (slug: string, dados: Partial<Product>) => patch<Product>(`/api/v1/catalog/products/${slug}/`, dados),
   categories: () => request<Paginated<Category>>('/api/v1/catalog/categories/'),
   createCategory: (name: string) => post<Category>('/api/v1/catalog/categories/', { name }),
 };
@@ -243,6 +244,10 @@ export const STATUS_NFE: Record<string, string> = {
 
 export const STATUS_PEDIDO: Record<string, string> = {
   awaiting_payment: 'Aguardando pagamento',
-  paid: 'Pago',
-  cancelled: 'Cancelado',
+  payment_confirmed: 'Pago',
+  in_production: 'Em produção',
+  ready_to_ship: 'Pronto para envio',
+  shipped: 'Enviado',
+  delivered: 'Entregue',
+  canceled: 'Cancelado',
 };

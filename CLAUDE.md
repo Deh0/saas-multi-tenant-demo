@@ -13,7 +13,7 @@ Por isso, explique as decisões técnicas de forma clara e didática.
 
 ## Stack
 
-- **Backend:** Python 3.11+, Django 4.2, Django REST Framework, django-tenants, python-decouple
+- **Backend:** Python 3.11+, Django 5.2, Django REST Framework, django-tenants, python-decouple
 - **Banco:** PostgreSQL (engine `django_tenants.postgresql_backend`), um schema por tenant
 - **Frontend:** React 19 + TypeScript (Create React App / `react-scripts`), separado do Django e consumindo a API REST
 - **Infra:** Docker + Docker Compose, Digital Ocean
@@ -45,7 +45,11 @@ docs/
 - Migrações: use `python manage.py migrate_schemas` (`--shared` para o schema público), e não o `migrate` comum.
 - Nunca escreva código que permita um tenant acessar dados de outro.
 - Rotas: `config/urls.py` são as das lojas; `config/urls_public.py`, as do domínio público (`PUBLIC_SCHEMA_URLCONF`). APIs de loja não podem ir para as rotas públicas.
-- Usuários ficam no schema público (compartilhados entre lojas). Para alterar dados de uma loja, use as permissões de `apps/shared/core/permissions.py` (`IsTenantStaff`, `IsTenantStaffOrReadOnly`), que exigem `UserMaster`/`Employee` daquela loja. Estar logado não basta.
+- Usuários são **por loja**: o app `users` está em `SHARED_APPS` (admins da plataforma, no schema público) e também em `TENANT_APPS` (clientes e equipe de cada loja, no schema dela). O mesmo e-mail pode existir em duas lojas como contas diferentes e os IDs se repetem entre schemas; por isso o login usa `TenantTokenObtainPairView` e a API usa `TenantJWTAuthentication` (`apps/shared/users/tenant_jwt*.py`), que gravam e conferem o schema dentro do token.
+- Para alterar dados de uma loja, use as permissões de `apps/shared/core/permissions.py` (`IsTenantStaff`, `IsTenantStaffOrReadOnly`), que exigem `UserMaster`/`Employee` ativo no schema da loja. Estar logado não basta (clientes também são usuários da loja).
+- Models dos `TENANT_APPS` não têm FK para `Tenant`: o isolamento vem do schema. A exceção são as configurações da loja (`PaymentSettings`, `FiscalInformation`, `ShippingSettings`), ligadas ao tenant por `OneToOne`.
+- Estoque, carrinho e pedidos trabalham com **variações** (`ProductVariant`): cada variação tem um `Stock`. Produto sem cor/tamanho usa a variação padrão (`inventory.services.variacao_padrao`), criada junto com o produto.
+- `Tenant.auto_create_schema = False`: o schema é criado explicitamente (`tenants/services.py`, admin e testes chamam `create_schema`).
 - Integrações externas (Mercado Pago, Focus NFe, Melhor Envio): clientes HTTP em `apps/integrations/<serviço>/client.py`, regras nos `services.py` dos módulos. Cada loja tem as próprias credenciais (configuradas no painel), guardadas com `EncryptedTextField` e nunca devolvidas pela API. Preços e totais são sempre recalculados no servidor. Guia em `docs/integracoes.md`; testes simulam as APIs com `responses` (`IntegracoesTestCase`); `backend/scripts/simulador_apis.py` simula as APIs para testes manuais.
 - Regras de negócio ficam em `services.py` (ex.: `apps/modules/inventory/services.py`, `apps/modules/orders/services.py`), não nas views.
 

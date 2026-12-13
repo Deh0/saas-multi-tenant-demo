@@ -1,13 +1,16 @@
 """Regras de negócio do carrinho e dos pedidos.
 
-Fluxo do MVP (sem pagamento real):
+Fluxo:
 
     carrinho -> checkout -> pedido "aguardando pagamento" (estoque RESERVADO)
-                                 |-> "pago"      (a reserva vira saída de estoque)
-                                 |-> "cancelado" (a reserva é liberada)
+                                 |-> "pagamento confirmado" (a reserva vira saída de estoque)
+                                 |-> "cancelado"            (a reserva é liberada)
 
 Cada mudança de status é registrada em OrderHistory.
 O carrinho e os pedidos ficam no schema da loja, então cada loja tem os seus.
+
+O carrinho trabalha com VARIAÇÕES (ProductVariant), porque é na variação que
+ficam o preço final (preço do produto + ajuste) e o estoque.
 """
 
 from decimal import Decimal
@@ -17,13 +20,12 @@ from django.db import transaction
 from apps.modules.inventory import services as estoque
 from apps.modules.shipping import services as frete
 from apps.modules.shipping.models import Shipping
-from apps.shared.users.models import Address
 
 from .models import Cart, CartItem, Order, OrderHistory, OrderItem
 
 AGUARDANDO_PAGAMENTO = "awaiting_payment"
-PAGO = "paid"
-CANCELADO = "cancelled"
+PAGO = "payment_confirmed"
+CANCELADO = "canceled"
 
 
 class RegraDeNegocio(Exception):
@@ -34,59 +36,70 @@ class RegraDeNegocio(Exception):
 
 
 def obter_carrinho(user):
-    """Retorna o carrinho ativo do usuário, criando um se ainda não existir."""
-    cart = Cart.objects.filter(user=user, status="active").order_by("-id").first()
-    return cart or Cart.objects.create(user=user, status="active")
+    """Retorna o carrinho ativo do usuário, criando um se ainda não existir.
+
+    A UniqueConstraint "one_active_cart_per_user" garante no banco que só existe
+    um carrinho ativo por usuário.
+    """
+    cart, _ = Cart.objects.get_or_create(user=user, status="active")
+    return cart
 
 
-def _validar_produto(product, quantidade):
-    if product.status != "active":
+def _validar_variacao(variante, quantidade):
+    product = variante.product
+    if product.status != "active" or variante.status != "active":
         raise RegraDeNegocio(f"O produto '{product.name}' não está disponível.")
     if quantidade < 1:
         raise RegraDeNegocio("A quantidade deve ser pelo menos 1.")
-    disponivel = estoque.disponivel(estoque.obter_estoque(product))
+    disponivel = estoque.disponivel_da_variacao(variante)
     if quantidade > disponivel:
         raise RegraDeNegocio(f"Só há {disponivel} unidade(s) de '{product.name}' disponível(is).")
 
 
-def adicionar_item(user, product, quantidade=1):
-    """Adiciona um produto ao carrinho (se já estiver lá, soma a quantidade)."""
+def adicionar_item(user, variante, quantidade=1):
+    """Adiciona uma variação ao carrinho (se já estiver lá, soma a quantidade)."""
     cart = obter_carrinho(user)
-    item = cart.items.filter(product=product, product_variant__isnull=True).first()
+    item = cart.items.filter(product_variant=variante).first()
     nova_quantidade = (item.quantity if item else 0) + quantidade
-    _validar_produto(product, nova_quantidade)
+    _validar_variacao(variante, nova_quantidade)
     if item is None:
-        item = CartItem(cart=cart, product=product)
+        item = CartItem(cart=cart, product_variant=variante)
     item.quantity = nova_quantidade
-    item.unit_price = product.price  # preço atual; é congelado no pedido, no checkout
-    item.subtotal = item.unit_price * item.quantity
     item.save()
     return item
 
 
 def alterar_quantidade(item, quantidade):
-    _validar_produto(item.product, quantidade)
+    _validar_variacao(item.product_variant, quantidade)
     item.quantity = quantidade
-    item.unit_price = item.product.price
-    item.subtotal = item.unit_price * quantidade
     item.save()
     return item
 
 
+def itens_do_carrinho(cart):
+    return cart.items.select_related("product_variant__product", "product_variant__product__details")
+
+
 def total_do_carrinho(cart):
-    return sum((item.subtotal for item in cart.items.all()), Decimal("0.00"))
+    # unit_price e subtotal do CartItem são calculados com o preço ATUAL da variação.
+    return sum((item.subtotal for item in itens_do_carrinho(cart)), Decimal("0.00"))
 
 
 # ---------------------------------------------------------------- pedidos
 
 
-def _registrar_historico(order, status):
-    OrderHistory.objects.create(order=order, status=status)
+def _registrar_historico(order, status, user=None):
+    OrderHistory.objects.create(order=order, status=status, changed_by=user)
+
+
+def _descricao_variacao(variante):
+    partes = [p for p in (variante.color, variante.size) if p]
+    return " / ".join(partes) or None
 
 
 def cotar_frete(tenant, user, cep):
     """Cota o frete dos itens do carrinho para o CEP informado."""
-    itens = [(i.product, i.quantity) for i in obter_carrinho(user).items.select_related("product")]
+    itens = [(i.product_variant, i.quantity) for i in itens_do_carrinho(obter_carrinho(user))]
     if not itens:
         raise RegraDeNegocio("O carrinho está vazio.")
     try:
@@ -106,15 +119,16 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
     gravado (nem o pedido, nem as reservas dos outros itens).
     """
     cart = obter_carrinho(user)
-    itens = list(cart.items.select_related("product").order_by("id"))
+    itens = list(itens_do_carrinho(cart).order_by("id"))
     if not itens:
         raise RegraDeNegocio("O carrinho está vazio.")
 
     subtotal = Decimal("0.00")
     for item in itens:
-        if item.product.status != "active":
-            raise RegraDeNegocio(f"O produto '{item.product.name}' não está mais disponível.")
-        subtotal += item.product.price * item.quantity
+        variante = item.product_variant
+        if variante.product.status != "active" or variante.status != "active":
+            raise RegraDeNegocio(f"O produto '{variante.product.name}' não está mais disponível.")
+        subtotal += item.subtotal
 
     # Frete: se a loja usa o Melhor Envio, o endereço e o serviço são obrigatórios e o
     # preço é cotado de novo aqui (nunca confiamos no preço enviado pelo navegador).
@@ -124,20 +138,18 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
             raise RegraDeNegocio("Informe o endereço de entrega e escolha uma opção de frete.")
         try:
             opcao_frete = frete.cotacao_do_servico(
-                tenant, endereco["cep"], [(i.product, i.quantity) for i in itens], servico_frete
+                tenant, endereco["cep"], [(i.product_variant, i.quantity) for i in itens], servico_frete
             )
         except frete.ErroFrete as erro:
             raise RegraDeNegocio(str(erro)) from erro
-
-    endereco_entrega = None
-    if endereco:
-        endereco_entrega = Address.objects.create(user=user, address_type="delivery", **endereco)
 
     valor_frete = Decimal(opcao_frete["price"]) if opcao_frete else Decimal("0.00")
     desconto = Decimal("0.00")  # cupons ficam para depois
     order = Order.objects.create(
         user=user,
-        delivery_address=endereco_entrega,
+        # Cópia do endereço no momento da compra: é o registro válido da entrega,
+        # mesmo que o cliente altere os endereços dele depois.
+        delivery_address_snapshot=dict(endereco or {}),
         status=AGUARDANDO_PAGAMENTO,
         subtotal_price=subtotal,
         freight_value=valor_frete,
@@ -155,9 +167,10 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
         )
 
     for item in itens:
+        variante = item.product_variant
         try:
             estoque.movimentar(
-                item.product,
+                variante,
                 "reservation",
                 item.quantity,
                 user=user,
@@ -169,18 +182,19 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
             raise RegraDeNegocio(str(erro)) from erro
         OrderItem.objects.create(
             order=order,
-            product=item.product,
+            product_variant=variante,
             quantity=item.quantity,
-            unit_price=item.product.price,
+            unit_price=item.unit_price,
             discount_value=Decimal("0.00"),
-            # "snapshot": guarda o nome como estava na compra, mesmo que o produto mude depois
-            product_name_snapshot=item.product.name,
-            subtotal=item.product.price * item.quantity,
+            # "snapshot": guarda nome e variação como estavam na compra, mesmo que o produto mude depois
+            product_name_snapshot=variante.product.name,
+            variant_snapshot=_descricao_variacao(variante),
+            subtotal=item.subtotal,
         )
 
     cart.status = "converted"
     cart.save(update_fields=["status", "updated_at"])
-    _registrar_historico(order, AGUARDANDO_PAGAMENTO)
+    _registrar_historico(order, AGUARDANDO_PAGAMENTO, user)
     return order
 
 
@@ -189,9 +203,9 @@ def cancelar_pedido(order, user=None):
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != AGUARDANDO_PAGAMENTO:
         raise RegraDeNegocio("Só é possível cancelar pedidos que aguardam pagamento.")
-    for item in order.items.select_related("product"):
+    for item in order.items.select_related("product_variant__product"):
         estoque.movimentar(
-            item.product,
+            item.product_variant,
             "release",
             item.quantity,
             user=user,
@@ -201,19 +215,19 @@ def cancelar_pedido(order, user=None):
         )
     order.status = CANCELADO
     order.save(update_fields=["status", "updated_at"])
-    _registrar_historico(order, CANCELADO)
+    _registrar_historico(order, CANCELADO, user)
     return order
 
 
 @transaction.atomic
 def marcar_como_pago(order, user=None):
-    """Confirma o pagamento (no MVP, feito manualmente pela equipe da loja)."""
+    """Confirma o pagamento (pelo Mercado Pago ou manualmente pela equipe da loja)."""
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != AGUARDANDO_PAGAMENTO:
         raise RegraDeNegocio("Só é possível confirmar pagamento de pedidos que aguardam pagamento.")
-    for item in order.items.select_related("product"):
-        estoque.baixar_reserva(item.product, item.quantity, user=user, referencia_id=order.id)
+    for item in order.items.select_related("product_variant__product"):
+        estoque.baixar_reserva(item.product_variant, item.quantity, user=user, referencia_id=order.id)
     order.status = PAGO
     order.save(update_fields=["status", "updated_at"])
-    _registrar_historico(order, PAGO)
+    _registrar_historico(order, PAGO, user)
     return order

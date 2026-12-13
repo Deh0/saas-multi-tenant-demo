@@ -127,7 +127,9 @@ Uma loja de teste, já com você como dona (para acessar o painel):
 docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --nome "Loja Teste" --email loja@bribatti.com.br --dominio teste.bribatti.com.br --admin-email SEU-EMAIL --admin-senha "UMA-SENHA-FORTE" --admin-cpf SEU-CPF
 ```
 
-Um superusuário para o admin do Django (`/admin/`):
+A dona da loja já é superusuária **daquela loja** (acessa `https://teste.bribatti.com.br/admin/`). Cada loja tem a própria tabela de usuários, então ela não entra em outras lojas.
+
+Um superusuário para o admin **da plataforma** (`https://bribatti.com.br/admin/`: planos, lojas e domínios), criado no schema público:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser

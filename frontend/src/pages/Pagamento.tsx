@@ -61,7 +61,7 @@ export default function Pagamento() {
   if (!user) return <Navigate to="/login" state={{ voltarPara: `/pedidos/${orderId}/pagamento` }} />;
   if (!pedido || !config) return erro ? <Mensagem texto={erro} /> : <p>Carregando...</p>;
 
-  if (pedido.status === 'paid') {
+  if (pedido.status === 'payment_confirmed') {
     return (
       <section className="formulario">
         <h1>Pagamento confirmado! 🎉</h1>
@@ -72,7 +72,7 @@ export default function Pagamento() {
       </section>
     );
   }
-  if (pedido.status === 'cancelled') {
+  if (pedido.status === 'canceled') {
     return <Mensagem texto="Este pedido foi cancelado." />;
   }
   if (!config.enabled) {

@@ -62,7 +62,10 @@ export default function Carrinho() {
             <tbody>
               {itens.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.product_name}</td>
+                  <td>
+                    {item.product_name}
+                    {(item.color || item.size) && <small> ({[item.color, item.size].filter(Boolean).join(' / ')})</small>}
+                  </td>
                   <td>{formatarPreco(item.unit_price)}</td>
                   <td>
                     <input

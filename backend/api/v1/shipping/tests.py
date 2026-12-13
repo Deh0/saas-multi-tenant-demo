@@ -94,7 +94,7 @@ class EtiquetaTests(IntegracoesTestCase):
         self.assertEqual(carrinho["service"], 1)
         self.assertEqual(carrinho["from"]["company_document"], "12345678000190")
         self.assertEqual(carrinho["to"]["postal_code"], "20040020")
-        self.assertEqual(carrinho["to"]["document"], "10000000002")
+        self.assertEqual(carrinho["to"]["document"], "11144477735")
         self.assertTrue(carrinho["options"]["non_commercial"])  # ainda sem NF-e autorizada
         self.assertEqual(Shipping.objects.get(order=self.pedido).external_id, "etq-123")
 
