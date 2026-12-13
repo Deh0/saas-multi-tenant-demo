@@ -1,6 +1,7 @@
 # configuração base utilizada por todos os ambientes, dev e prod
 from pathlib import Path
 from decouple import config
+from datetime import timedelta
 import sys
 
 import django
@@ -33,23 +34,34 @@ SHARED_APPS = [
 ]
 
 TENANT_APPS = [
-# Os apps que vão para o schema de cada tenant, isolados entre si
+    # Cada loja tem os próprios usuários, grupos, permissões, sessões e log do admin
     'django.contrib.contenttypes',
-    'rest_framework', # API REST do DRF
+    'django.contrib.auth',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.admin',
+    'apps.shared.users',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'drf_spectacular',
+    'django_filters',
+
+    # Módulos da loja (MVP)
     'apps.modules.catalog',
-    'apps.modules.coupons',
-    'apps.modules.crm',
-    'apps.modules.fidelity',
     'apps.modules.inventory',
     'apps.modules.nfe',
     'apps.modules.orders',
     'apps.modules.payments',
-    'apps.modules.production',
-    'apps.modules.purchases',
-    'apps.modules.reviews',
-    'apps.modules.shipping',
-    'apps.modules.suppliers',
 
+    # Fora do MVP
+    # 'apps.modules.coupons',
+    # 'apps.modules.crm',
+    # 'apps.modules.fidelity',
+    # 'apps.modules.production',
+    # 'apps.modules.purchases',
+    # 'apps.modules.reviews',
+    # 'apps.modules.shipping',
+    # 'apps.modules.suppliers',
 ]
 INSTALLED_APPS = list(SHARED_APPS) + [
     app for app in TENANT_APPS if app not in SHARED_APPS
@@ -61,6 +73,7 @@ TENANT_DOMAIN_MODEL = "tenants.DomainTenant"
 
 # Usuario customizado
 AUTH_USER_MODEL = "users.User"
+
 
 # Publico schema
 PUBLIC_SCHEMA_NAME = 'public'
@@ -158,13 +171,36 @@ SITE_ID = 1
 
 # REST Framework
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.shared.users.tenant_jwt.TenantJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
-        "rest_framework.authentication.BasicAuthentication",
     ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        "rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly",
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
 }
 
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "API da Loja",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
+
+# Frontend React (Vite usa 5173; ajuste/adicione o domínio de produção depois)
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+]
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https?://[\w-]+\.localhost(:\d+)?$",  # subdomínios de tenant em dev
+]
 

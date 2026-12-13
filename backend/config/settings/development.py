@@ -18,6 +18,8 @@ DATABASE_ROUTERS = [
     "django_tenants.routers.TenantSyncRouter",
 ]
 
+# para que o host errado dê erro em vez de cair no publico 
+SHOW_PUBLIC_IF_NO_TENANT_FOUND = False
 # EMAIL_BACKEND = config(
 #     'EMAIL_BACKEND',
 #     default='django.core.mail.backends.console.EmailBackend'
