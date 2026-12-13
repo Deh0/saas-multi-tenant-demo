@@ -40,6 +40,11 @@ services:
       context: ./frontend
       dockerfile: docker/Dockerfile
     restart: unless-stopped
+    environment:
+      # Modo privado: o navegador pede usuário e senha (veja producao.env.exemplo)
+      SITE_USUARIO: ${SITE_USUARIO:-}
+      SITE_SENHA: ${SITE_SENHA:-}
+      SITE_PUBLICO: ${SITE_PUBLICO:-false}
     ports:
       - "80:80"
     depends_on:

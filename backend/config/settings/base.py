@@ -172,13 +172,25 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  # token curto, usado em cada requisição
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
     'AUTH_HEADER_TYPES': ('Bearer',),
+    # O token vai no cabeçalho "X-Access-Token: Bearer <token>", e não em "Authorization".
+    # Motivo: no modo privado, o nginx usa o "Authorization" para a senha do site
+    # (HTTP Basic). Com cabeçalhos separados, os dois funcionam juntos.
+    'AUTH_HEADER_NAME': 'HTTP_X_ACCESS_TOKEN',
 }
 
 # CORS: quais origens (sites) podem chamar a API pelo navegador.
 # Em produção o frontend e a API ficam no mesmo domínio (via nginx), então nada é liberado.
 # Em desenvolvimento, o development.py libera o React em http://<loja>.localhost:3000.
 CORS_ALLOWED_ORIGIN_REGEXES = []
+# O frontend envia o token de login no cabeçalho X-Access-Token (veja SIMPLE_JWT)
+from corsheaders.defaults import default_headers  # noqa: E402
+
+CORS_ALLOW_HEADERS = (*default_headers, 'x-access-token')
 
 # Chave para criptografar credenciais das lojas no banco (apps/shared/core/fields.py).
 # Gere com: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default=None)
+
+# Permite que clientes criem conta pela vitrine. Em produção começa DESLIGADO (production.py):
+# ligue só no lançamento oficial, com CADASTRO_ABERTO=True no .env.
+CADASTRO_ABERTO = config('CADASTRO_ABERTO', default=True, cast=bool)

@@ -1,3 +1,5 @@
+from django.contrib.auth import get_user_model
+
 from apps.shared.core.testing import LojaTestCase
 
 
@@ -20,10 +22,19 @@ class AutenticacaoTests(LojaTestCase):
         token = api.post("/api/v1/auth/token/", {"email": "nova@email.com", "password": "uma-senha-boa-123"})
         self.assertEqual(token.status_code, 200)
 
-        api.credentials(HTTP_AUTHORIZATION=f"Bearer {token.data['access']}")
+        api.credentials(HTTP_X_ACCESS_TOKEN=f"Bearer {token.data['access']}")
         me = api.get("/api/v1/auth/me/")
         self.assertEqual(me.data["email"], "nova@email.com")
         self.assertFalse(me.data["is_tenant_staff"])
+
+    def test_cadastro_fechado_bloqueia_novas_contas(self):
+        with self.settings(CADASTRO_ABERTO=False):
+            resposta = self.cliente_api().post(
+                "/api/v1/auth/register/",
+                {"email": "x@email.com", "password": "uma-senha-boa-123", "name": "X", "surname": "Y", "cpf": "777"},
+            )
+        self.assertEqual(resposta.status_code, 403)
+        self.assertFalse(get_user_model().objects.filter(email="x@email.com").exists())
 
     def test_senha_fraca_e_recusada(self):
         resposta = self.cliente_api().post(

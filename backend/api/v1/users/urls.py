@@ -8,7 +8,7 @@ urlpatterns = [
     path("token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     # POST {"refresh": "..."} -> {"access": "..."}
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    # GET com o header "Authorization: Bearer <access>" -> dados do usuário logado
+    # GET com o header "X-Access-Token: Bearer <access>" -> dados do usuário logado
     path("me/", MeView.as_view(), name="me"),
     # POST {"email", "password", "name", "surname", "cpf"} -> cria a conta de cliente
     path("register/", RegisterView.as_view(), name="register"),

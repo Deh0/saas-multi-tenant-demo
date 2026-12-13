@@ -11,10 +11,10 @@ navegador ──► Cloudflare (HTTPS) ──► Droplet: nginx (porta 80)
                                         └── /api, /admin → Django (gunicorn) ──► PostgreSQL
 ```
 
-- Cada loja usa um **subdomínio**: `lojax.minhaplataforma.com.br`, `lojay.minhaplataforma.com.br`...
+- Cada loja usa um **subdomínio**: `lojax.bribatti.com.br`, `lojay.bribatti.com.br`...
 - O nginx repassa o domínio acessado para o Django, e o **django-tenants** escolhe o schema
   da loja correspondente.
-- O domínio principal (`minhaplataforma.com.br`) é o **tenant público**: serve o admin da
+- O domínio principal (`bribatti.com.br`) é o **tenant público**: serve o admin da
   plataforma, mas não as APIs das lojas.
 
 > Os passos abaixo foram montados a partir da configuração testada localmente (a mesma
@@ -24,19 +24,27 @@ navegador ──► Cloudflare (HTTPS) ──► Droplet: nginx (porta 80)
 ## 1. Domínio e DNS (Cloudflare)
 
 O HTTPS fica mais simples com o **Cloudflare** (plano gratuito), porque o certificado dele já
-cobre o domínio e todos os subdomínios de primeiro nível (`*.minhaplataforma.com.br`).
+cobre o domínio e todos os subdomínios de primeiro nível (`*.bribatti.com.br`).
 
-1. Cadastre o domínio no Cloudflare e troque os *nameservers* no registro do domínio
-   (ex.: Registro.br) pelos que o Cloudflare indicar.
-2. Depois de criar o Droplet (passo 2), adicione dois registros DNS do tipo **A**, com o
-   proxy ligado (nuvem laranja):
-   - `@` → IP do Droplet
-   - `*` → IP do Droplet
-3. Em **SSL/TLS**, escolha o modo **Flexible** para começar.
+Hoje o DNS do `bribatti.com.br` está na GoDaddy (nameservers `ns29/ns30.domaincontrol.com`).
+
+1. Crie uma conta no Cloudflare e adicione o site `bribatti.com.br` (plano Free).
+2. O Cloudflare importa os registros DNS atuais. **Antes de continuar, confira se vieram os
+   registros de e-mail**: os `MX`, os `TXT` (SPF), o CNAME `email` e os dois CNAME
+   `secureserver..._domainkey` (DKIM). Se algum faltar, adicione à mão, copiando da GoDaddy;
+   sem eles, o seu e-mail @bribatti.com.br para de funcionar. Nesses registros de e-mail,
+   deixe o proxy **desligado** (nuvem cinza).
+3. Na GoDaddy, troque os *nameservers* do domínio pelos dois que o Cloudflare mostrar.
+   A troca pode levar algumas horas.
+4. Depois de criar o Droplet (passo 2), no Cloudflare, crie ou edite dois registros do tipo
+   **A**, com o proxy **ligado** (nuvem laranja):
+   - `@` → IP do Droplet (substitui o registro "Parked" atual)
+   - `*` → IP do Droplet (todas as lojas: `loja1.bribatti.com.br`, `loja2...`)
+5. Em **SSL/TLS**, escolha o modo **Flexible** para começar.
 
 > **Atenção:** no modo *Flexible*, o trecho entre o Cloudflare e o seu servidor não é
-> criptografado. Serve para o MVP, mas depois o ideal é usar o modo **Full (strict)** com um
-> *Origin Certificate* do Cloudflare instalado no nginx.
+> criptografado. Serve para a fase de testes, mas antes do lançamento o ideal é usar o
+> modo **Full (strict)** com um *Origin Certificate* do Cloudflare instalado no nginx.
 
 ## 2. Criar o servidor (Droplet)
 
@@ -70,8 +78,28 @@ Edite o `.env` (por exemplo com `nano .env`) e preencha:
 - `SECRET_KEY`: gere uma chave com `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`
 - `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`: troque pelo seu domínio
 - `DB_PASSWORD`: uma senha forte
+- `FIELD_ENCRYPTION_KEY`: gere com o comando indicado no arquivo
+- `SITE_USUARIO` e `SITE_SENHA`: o usuário e a senha do **modo privado** (veja abaixo)
+
+Se algum valor tiver o caractere `$`, coloque-o **entre aspas simples** (`SITE_SENHA='a$b'`).
 
 O `.env` contém senhas: ele está no `.gitignore` e **nunca** deve ir para o repositório.
+
+### Modo privado (antes do lançamento)
+
+Enquanto a plataforma não é lançada, ninguém além de você deve ver o site:
+
+- **Senha do site:** com `SITE_USUARIO` e `SITE_SENHA` preenchidos, o navegador pede usuário e
+  senha antes de mostrar **qualquer** página (lojas, painel, API e `/admin`). Se você esquecer
+  de preencher, o site fica **totalmente bloqueado**: ele nunca abre por engano.
+- **Cadastro fechado:** com `CADASTRO_ABERTO=False`, ninguém cria conta de cliente, mesmo
+  passando pela senha do site.
+- **Buscadores:** o site responde com `X-Robots-Tag: noindex`, para não aparecer no Google.
+- **Exceção:** o endereço do webhook do Mercado Pago fica liberado (o Mercado Pago não sabe a
+  senha do site); ele é protegido pela assinatura secreta.
+
+No lançamento oficial, troque para `SITE_PUBLICO=true` e `CADASTRO_ABERTO=True` e reinicie:
+`docker compose -f docker-compose.prod.yml up -d`.
 
 ## 4. Subir
 
@@ -90,13 +118,13 @@ docker compose -f docker-compose.prod.yml logs -f backend
 O tenant público usa o domínio principal:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --publico --nome "Plataforma" --email contato@minhaplataforma.com.br --dominio minhaplataforma.com.br
+docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --publico --nome "Plataforma" --email contato@bribatti.com.br --dominio bribatti.com.br
 ```
 
-Cada loja nova, já com o usuário dono (que acessa o painel):
+Uma loja de teste, já com você como dona (para acessar o painel):
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com.br --dominio lojax.minhaplataforma.com.br --admin-email dono@lojax.com.br --admin-senha "UMA-SENHA-FORTE" --admin-cpf 00000000000
+docker compose -f docker-compose.prod.yml exec backend python manage.py criar_tenant --nome "Loja Teste" --email loja@bribatti.com.br --dominio teste.bribatti.com.br --admin-email SEU-EMAIL --admin-senha "UMA-SENHA-FORTE" --admin-cpf SEU-CPF
 ```
 
 Um superusuário para o admin do Django (`/admin/`):
@@ -105,7 +133,8 @@ Um superusuário para o admin do Django (`/admin/`):
 docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser
 ```
 
-Pronto: acesse `https://lojax.minhaplataforma.com.br`.
+Pronto: acesse `https://teste.bribatti.com.br`. O navegador vai pedir o usuário e a senha do
+modo privado; depois, entre na loja com o e-mail e a senha de dona.
 
 ## 6. Atualizar o sistema
 

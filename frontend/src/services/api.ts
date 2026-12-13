@@ -92,7 +92,9 @@ async function renovarToken(): Promise<boolean> {
 export async function request<T>(caminho: string, opcoes: RequestInit = {}, tentarRenovar = true): Promise<T> {
   const headers = new Headers(opcoes.headers);
   if (opcoes.body) headers.set('Content-Type', 'application/json');
-  if (tokens.access) headers.set('Authorization', `Bearer ${tokens.access}`);
+  // O token vai em X-Access-Token (e não em Authorization), porque no modo privado o
+  // navegador usa o Authorization para a senha do site. Veja SIMPLE_JWT no backend.
+  if (tokens.access) headers.set('X-Access-Token', `Bearer ${tokens.access}`);
 
   const resposta = await fetch(`${API_URL}${caminho}`, { ...opcoes, headers });
 

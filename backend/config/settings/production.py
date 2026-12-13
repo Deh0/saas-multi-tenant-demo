@@ -54,6 +54,9 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
 }
 
+# Cadastro de clientes fechado até o lançamento oficial (ligue com CADASTRO_ABERTO=True no .env)
+CADASTRO_ABERTO = config("CADASTRO_ABERTO", default=False, cast=bool)
+
 # HSTS: faz o navegador usar sempre HTTPS. Ative (ex.: 31536000 = 1 ano) só depois de
 # confirmar que o HTTPS funciona em todos os subdomínios, pois é difícil desfazer.
 SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)

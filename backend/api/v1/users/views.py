@@ -1,6 +1,8 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from rest_framework import permissions, viewsets
+from rest_framework import permissions, status, viewsets
 from rest_framework.generics import CreateAPIView, RetrieveAPIView
+from rest_framework.response import Response
 
 from .serializers import RegisterSerializer, UserSerializer
 
@@ -29,3 +31,11 @@ class RegisterView(CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
     authentication_classes = []  # cadastro não usa sessão/JWT (evita exigir CSRF)
+
+    def create(self, request, *args, **kwargs):
+        # Enquanto a plataforma não é lançada, ninguém cria conta (CADASTRO_ABERTO=False)
+        if not settings.CADASTRO_ABERTO:
+            return Response(
+                {"detail": "O cadastro de novos clientes ainda não está aberto."}, status=status.HTTP_403_FORBIDDEN
+            )
+        return super().create(request, *args, **kwargs)

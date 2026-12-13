@@ -70,7 +70,7 @@ Com Docker (Django + PostgreSQL), também dentro de `backend/`:
 docker compose -f docker/docker-compose-backend.yml up --build
 ```
 
-Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `Authorization: Bearer <access>`.
+Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `X-Access-Token: Bearer <access>` (não `Authorization`, que no modo privado de produção é usado pela senha do site no nginx).
 O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
 
 Produção: `docker-compose.prod.yml` na raiz (PostgreSQL + gunicorn + nginx com o React compilado). Guia em `docs/deploy.md`.

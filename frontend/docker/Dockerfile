@@ -16,5 +16,6 @@ RUN npm run build
 # Etapa 2: imagem final, pequena, só com o nginx e os arquivos compilados
 FROM nginx:1.27-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/40-acesso-restrito.sh /docker-entrypoint.d/40-acesso-restrito.sh
 COPY --from=build /app/build /usr/share/nginx/html
 EXPOSE 80
