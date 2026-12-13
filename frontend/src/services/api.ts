@@ -102,7 +102,19 @@ export async function request<T>(caminho: string, opcoes: RequestInit = {}, tent
   }
 
   const texto = await resposta.text();
-  const dados = texto ? JSON.parse(texto) : null;
+  let dados: unknown = null;
+  try {
+    dados = texto ? JSON.parse(texto) : null;
+  } catch {
+    // A API sempre responde em JSON. Se veio outra coisa (ex.: uma página HTML de erro),
+    // normalmente o endereço não corresponde a nenhuma loja ou o servidor está fora do ar.
+    throw new ApiError(resposta.status, {
+      detail:
+        resposta.status === 404
+          ? 'Loja não encontrada neste endereço. Confira se você abriu o site pelo domínio da loja (ex.: lojax.localhost:3000).'
+          : `O servidor respondeu de forma inesperada (erro ${resposta.status}). Tente novamente em instantes.`,
+    });
+  }
   if (!resposta.ok) throw new ApiError(resposta.status, dados);
   return dados as T;
 }
