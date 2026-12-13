@@ -1,0 +1,2 @@
+# Arquivos com senhas e configurações locais: nunca vão para o repositório
+.env

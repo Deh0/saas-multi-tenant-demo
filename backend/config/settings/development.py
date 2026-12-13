@@ -22,3 +22,12 @@ DATABASE_ROUTERS = [
 #     'EMAIL_BACKEND',
 #     default='django.core.mail.backends.console.EmailBackend'
 # )
+
+# Em desenvolvimento, as APIs externas podem apontar para servidores falsos (simuladores).
+# Deixe vazio para usar os ambientes de teste (sandbox) oficiais.
+MERCADOPAGO_API_URL = config('MERCADOPAGO_API_URL', default=None)
+FOCUS_API_URL = config('FOCUS_API_URL', default=None)
+MELHORENVIO_API_URL = config('MELHORENVIO_API_URL', default=None)
+
+# Libera o frontend React rodando em http://localhost:3000 ou http://<loja>.localhost:3000
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://([a-z0-9-]+\.)?localhost:3000$"]

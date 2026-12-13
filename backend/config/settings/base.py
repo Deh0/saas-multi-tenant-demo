@@ -8,7 +8,7 @@ sys.path.insert(0, str(BASE_DIR / 'apps'))
 
 # Nunca deve ser commitada no repositório
 # deve ser utilizada uma senha para dev e outra para prod
-SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config('SECRET_KEY', default=None)  # o Django recusa iniciar se ficar vazia
 
 #  Multi-tenant configurações
 SHARED_APPS = [ 
@@ -31,6 +31,8 @@ SHARED_APPS = [
 TENANT_APPS = [
 # Os apps que vão para o schema de cada tenant, isolados entre si
     'rest_framework', # API REST do DRF
+    'corsheaders',  # libera chamadas do frontend React em outra origem (porta 3000 em dev)
+    'rest_framework_simplejwt',  # login com JWT (registrado para carregar as traduções)
     'apps.modules.catalog',
     'apps.modules.coupons',
     'apps.modules.crm',
@@ -59,6 +61,7 @@ PUBLIC_SCHEMA_NAME = 'public'
 #  MIDDLEWARE E OUTRAS CONFIGURAÇÕES
 MIDDLEWARE = [
     'django_tenants.middleware.main.TenantMainMiddleware', # sempre em primeiro lugar de acordo com o próprio multi-tenant
+    'corsheaders.middleware.CorsMiddleware',  # deve vir antes do CommonMiddleware
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -72,7 +75,8 @@ DATABASE_ROUTERS = [
     'django_tenants.routers.TenantSyncRouter',
 ]
 
-ROOT_URLCONF = 'config.urls'
+ROOT_URLCONF = 'config.urls'  # rotas das lojas
+PUBLIC_SCHEMA_URLCONF = 'config.urls_public'  # rotas do domínio público (plataforma)
 
 # páginas web
 TEMPLATES = [
@@ -109,18 +113,20 @@ USE_I18N = True
 USE_TZ = True
 
 # Arquivos estáticos e mídia
-STATIC_URL = '/static/'
+STATIC_URL = '/django-static/'  # não usa /static/, que é do React compilado (em produção, mesmo domínio)
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-
-# para produção
-# STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Storage para arquivos de mídia por tenant
-DEFAULT_FILE_STORAGE = 'django.core.files.storage.TenantFileSystemStorage'
+# Onde os arquivos são guardados (formato STORAGES, do Django 4.2+).
+# - default: uploads (mídia), separados em uma pasta por tenant pelo django-tenants
+# - staticfiles: CSS/JS do admin e do DRF (em produção, o whitenoise; veja production.py)
+STORAGES = {
+    'default': {'BACKEND': 'django_tenants.files.storage.TenantFileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 
 # Primary Key
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -139,3 +145,40 @@ REST_FRAMEWORK = {
     ]
         
 }
+# Usuário personalizado (login por e-mail), definido em apps/shared/users/models.py
+AUTH_USER_MODEL = 'users.User'
+
+# Django REST Framework
+REST_FRAMEWORK = {
+    # O frontend React se autentica com JWT. A sessão continua funcionando para o admin
+    # e para a API navegável do DRF.
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    # Por padrão qualquer pessoa pode ler, mas só usuários autenticados podem alterar dados.
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+    ],
+    # Listagens paginadas: a resposta vem como {"count", "next", "previous", "results"}
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+}
+
+# JWT (djangorestframework-simplejwt)
+from datetime import timedelta  # noqa: E402
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  # token curto, usado em cada requisição
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+# CORS: quais origens (sites) podem chamar a API pelo navegador.
+# Em produção o frontend e a API ficam no mesmo domínio (via nginx), então nada é liberado.
+# Em desenvolvimento, o development.py libera o React em http://<loja>.localhost:3000.
+CORS_ALLOWED_ORIGIN_REGEXES = []
+
+# Chave para criptografar credenciais das lojas no banco (apps/shared/core/fields.py).
+# Gere com: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default=None)

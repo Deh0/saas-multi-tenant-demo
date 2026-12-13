@@ -1,0 +1,639 @@
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+
+import Mensagem from '../components/Mensagem';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  catalogApi,
+  formatarPreco,
+  inventoryApi,
+  nfeApi,
+  ordersApi,
+  settingsApi,
+  shippingApi,
+  STATUS_NFE,
+  STATUS_PEDIDO,
+} from '../services/api';
+import { Category, Order, Product, Stock, StoreSettings } from '../types';
+
+type Aba = 'produtos' | 'estoque' | 'pedidos' | 'configuracoes';
+
+// Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
+// A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
+// menu aqui é apenas uma questão de usabilidade.
+export default function Painel() {
+  const { user, carregando } = useAuth();
+  const [aba, setAba] = useState<Aba>('produtos');
+
+  if (carregando) return <p>Carregando...</p>;
+  if (!user?.is_tenant_staff) return <Navigate to="/" />;
+
+  return (
+    <section>
+      <h1>Painel da loja</h1>
+      <div className="abas" role="tablist">
+        {(['produtos', 'estoque', 'pedidos', 'configuracoes'] as Aba[]).map((a) => (
+          <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+            {ROTULO_ABA[a]}
+          </button>
+        ))}
+      </div>
+      {aba === 'produtos' && <AbaProdutos />}
+      {aba === 'estoque' && <AbaEstoque />}
+      {aba === 'pedidos' && <AbaPedidos />}
+      {aba === 'configuracoes' && <AbaConfiguracoes />}
+    </section>
+  );
+}
+
+const ROTULO_ABA: Record<Aba, string> = {
+  produtos: 'Produtos',
+  estoque: 'Estoque',
+  pedidos: 'Pedidos',
+  configuracoes: 'Configurações',
+};
+
+// Gera um slug a partir do nome: "Caneca Azul" -> "caneca-azul"
+const gerarSlug = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+
+const PRODUTO_VAZIO = {
+  name: '',
+  sku: '',
+  price: '',
+  short_description: '',
+  category: '',
+  ncm: '',
+  weight: '',
+  height: '',
+  width: '',
+  length: '',
+};
+
+function AbaProdutos() {
+  const [produtos, setProdutos] = useState<Product[]>([]);
+  const [categorias, setCategorias] = useState<Category[]>([]);
+  const [novo, setNovo] = useState(PRODUTO_VAZIO);
+  const [novaCategoria, setNovaCategoria] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = useCallback(async () => {
+    const [p, c] = await Promise.all([catalogApi.products(), catalogApi.categories()]);
+    setProdutos(p.results);
+    setCategorias(c.results);
+  }, []);
+
+  useEffect(() => {
+    carregar().catch((e) => setErro(e.message));
+  }, [carregar]);
+
+  const executar = async (acao: () => Promise<unknown>, sucesso: string) => {
+    setErro(null);
+    setAviso(null);
+    try {
+      await acao();
+      await carregar();
+      setAviso(sucesso);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  const criarProduto = (evento: FormEvent) => {
+    evento.preventDefault();
+    executar(async () => {
+      await catalogApi.createProduct({
+        name: novo.name,
+        sku: novo.sku,
+        slug: gerarSlug(novo.name),
+        price: novo.price,
+        short_description: novo.short_description || null,
+        category: novo.category ? Number(novo.category) : null,
+        ncm: novo.ncm || null,
+        weight: novo.weight || null,
+        height: novo.height || null,
+        width: novo.width || null,
+        length: novo.length || null,
+      });
+      setNovo(PRODUTO_VAZIO);
+    }, 'Produto criado. Lembre-se de dar entrada no estoque.');
+  };
+
+  const criarCategoria = (evento: FormEvent) => {
+    evento.preventDefault();
+    executar(async () => {
+      await catalogApi.createCategory(novaCategoria);
+      setNovaCategoria('');
+    }, 'Categoria criada.');
+  };
+
+  const alternarStatus = (produto: Product) =>
+    executar(
+      () => catalogApi.updateProduct(produto.id, { status: produto.status === 'active' ? 'inactive' : 'active' }),
+      'Status atualizado.',
+    );
+
+  return (
+    <div>
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={aviso} />
+
+      <div className="paineis">
+        <form className="caixa" onSubmit={criarProduto}>
+          <h2>Novo produto</h2>
+          <input placeholder="Nome" required value={novo.name} onChange={(e) => setNovo({ ...novo, name: e.target.value })} />
+          <input placeholder="SKU (código)" required value={novo.sku} onChange={(e) => setNovo({ ...novo, sku: e.target.value })} />
+          <input
+            placeholder="Preço (ex.: 29.90)"
+            required
+            type="number"
+            step="0.01"
+            min="0"
+            value={novo.price}
+            onChange={(e) => setNovo({ ...novo, price: e.target.value })}
+          />
+          <input
+            placeholder="Descrição curta"
+            value={novo.short_description}
+            onChange={(e) => setNovo({ ...novo, short_description: e.target.value })}
+          />
+          <input
+            placeholder="NCM (8 dígitos, para a NF-e)"
+            value={novo.ncm}
+            maxLength={8}
+            onChange={(e) => setNovo({ ...novo, ncm: e.target.value })}
+          />
+          <div className="linha-campos">
+            {(
+              [
+                ['weight', 'Peso (kg)'],
+                ['height', 'Altura (cm)'],
+                ['width', 'Largura (cm)'],
+                ['length', 'Compr. (cm)'],
+              ] as const
+            ).map(([campo, rotulo]) => (
+              <input
+                key={campo}
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder={rotulo}
+                aria-label={rotulo}
+                value={novo[campo]}
+                onChange={(e) => setNovo({ ...novo, [campo]: e.target.value })}
+              />
+            ))}
+          </div>
+          <select value={novo.category} onChange={(e) => setNovo({ ...novo, category: e.target.value })} aria-label="Categoria">
+            <option value="">Sem categoria</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button type="submit">Criar produto</button>
+        </form>
+
+        <form className="caixa" onSubmit={criarCategoria}>
+          <h2>Nova categoria</h2>
+          <input placeholder="Nome da categoria" required value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
+          <button type="submit">Criar categoria</button>
+        </form>
+      </div>
+
+      <table className="tabela">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>SKU</th>
+            <th>Categoria</th>
+            <th>Preço</th>
+            <th>NCM</th>
+            <th>Disponível</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {produtos.map((p) => (
+            <tr key={p.id}>
+              <td>{p.name}</td>
+              <td>{p.sku}</td>
+              <td>{p.category_name ?? '—'}</td>
+              <td>{formatarPreco(p.price)}</td>
+              <td>{p.ncm ?? <span title="Sem NCM a NF-e não pode ser emitida">⚠️ falta</span>}</td>
+              <td>{p.available_stock}</td>
+              <td>
+                <button type="button" className="link" onClick={() => alternarStatus(p)}>
+                  {p.status === 'active' ? 'Ativo (desativar)' : 'Inativo (ativar)'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AbaEstoque() {
+  const [produtos, setProdutos] = useState<Product[]>([]);
+  const [estoques, setEstoques] = useState<Stock[]>([]);
+  const [mov, setMov] = useState({ product: '', movement_type: 'entry', quantity: '', reason: '' });
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = useCallback(async () => {
+    const [p, s] = await Promise.all([catalogApi.products(), inventoryApi.stocks()]);
+    setProdutos(p.results);
+    setEstoques(s.results);
+  }, []);
+
+  useEffect(() => {
+    carregar().catch((e) => setErro(e.message));
+  }, [carregar]);
+
+  const movimentar = async (evento: FormEvent) => {
+    evento.preventDefault();
+    setErro(null);
+    setAviso(null);
+    try {
+      await inventoryApi.move({
+        product: Number(mov.product),
+        movement_type: mov.movement_type as 'entry' | 'exit' | 'adjustment',
+        quantity: Number(mov.quantity),
+        reason: mov.reason || undefined,
+      });
+      setMov({ ...mov, quantity: '', reason: '' });
+      await carregar();
+      setAviso('Estoque atualizado.');
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={aviso} />
+      <form className="caixa linha" onSubmit={movimentar}>
+        <select required value={mov.product} onChange={(e) => setMov({ ...mov, product: e.target.value })} aria-label="Produto">
+          <option value="">Escolha o produto</option>
+          {produtos.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select value={mov.movement_type} onChange={(e) => setMov({ ...mov, movement_type: e.target.value })} aria-label="Tipo">
+          <option value="entry">Entrada</option>
+          <option value="exit">Saída</option>
+          <option value="adjustment">Ajuste (quantidade contada)</option>
+        </select>
+        <input
+          type="number"
+          min="0"
+          required
+          placeholder="Quantidade"
+          value={mov.quantity}
+          onChange={(e) => setMov({ ...mov, quantity: e.target.value })}
+        />
+        <input placeholder="Motivo (opcional)" value={mov.reason} onChange={(e) => setMov({ ...mov, reason: e.target.value })} />
+        <button type="submit">Registrar</button>
+      </form>
+
+      <table className="tabela">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Em estoque</th>
+            <th>Reservado</th>
+            <th>Disponível</th>
+          </tr>
+        </thead>
+        <tbody>
+          {estoques.map((s) => (
+            <tr key={s.id} className={s.low_stock ? 'alerta' : ''}>
+              <td>
+                {s.product_name} <small>({s.product_sku})</small>
+              </td>
+              <td>{s.quantity}</td>
+              <td>{s.reserved_quantity}</td>
+              <td>
+                {s.available}
+                {s.low_stock && ' ⚠️ baixo'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {estoques.length === 0 && <p>Nenhuma movimentação ainda. Registre uma entrada acima.</p>}
+    </div>
+  );
+}
+
+function AbaPedidos() {
+  const [pedidos, setPedidos] = useState<Order[]>([]);
+  const [filtro, setFiltro] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = useCallback(
+    () =>
+      ordersApi
+        .list(filtro || undefined)
+        .then((dados) => setPedidos(dados.results))
+        .catch((e) => setErro(e.message)),
+    [filtro],
+  );
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  // Executa uma ação (pagar, emitir nota, gerar etiqueta...) e recarrega a lista
+  const executar = async (acao: () => Promise<unknown>, sucesso: string) => {
+    setErro(null);
+    setAviso(null);
+    try {
+      await acao();
+      await carregar();
+      setAviso(sucesso);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  const cancelarNota = (invoiceId: number) => {
+    const justificativa = window.prompt('Motivo do cancelamento da NF-e (mínimo de 15 caracteres):');
+    if (justificativa) executar(() => nfeApi.cancel(invoiceId, justificativa), 'Pedido de cancelamento enviado.');
+  };
+
+  return (
+    <div>
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={aviso} />
+      <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar por status">
+        <option value="">Todos os status</option>
+        {Object.entries(STATUS_PEDIDO).map(([valor, rotulo]) => (
+          <option key={valor} value={valor}>
+            {rotulo}
+          </option>
+        ))}
+      </select>
+      <table className="tabela">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Cliente</th>
+            <th>Itens</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Nota fiscal</th>
+            <th>Envio</th>
+            <th aria-label="Ações" />
+          </tr>
+        </thead>
+        <tbody>
+          {pedidos.map((p) => {
+            const nota = p.invoice;
+            const pago = p.status === 'paid';
+            return (
+              <tr key={p.id}>
+                <td>{p.id}</td>
+                <td>{p.customer_email}</td>
+                <td>{p.items.map((i) => `${i.quantity}x ${i.product_name_snapshot}`).join(', ')}</td>
+                <td>{formatarPreco(p.total_price)}</td>
+                <td>
+                  <span className={`status ${p.status}`}>{STATUS_PEDIDO[p.status]}</span>
+                </td>
+                <td>
+                  {nota ? (
+                    <div className="acoes">
+                      <span title={nota.rejection_reason ?? ''}>
+                        {STATUS_NFE[nota.status] ?? nota.status}
+                        {nota.invoice_number && ` nº ${nota.invoice_number}`}
+                      </span>
+                      {nota.danfe_url && (
+                        <a href={nota.danfe_url} target="_blank" rel="noreferrer">
+                          DANFE
+                        </a>
+                      )}
+                      {nota.status === 'processando_autorizacao' && (
+                        <button type="button" className="link" onClick={() => executar(() => nfeApi.refresh(nota.id), 'Status da nota atualizado.')}>
+                          Atualizar
+                        </button>
+                      )}
+                      {nota.status === 'autorizado' && (
+                        <button type="button" className="link" onClick={() => cancelarNota(nota.id)}>
+                          Cancelar NF-e
+                        </button>
+                      )}
+                      {nota.rejection_reason && <small className="erro-texto">{nota.rejection_reason}</small>}
+                    </div>
+                  ) : (
+                    '—'
+                  )}
+                  {pago && (!nota || ['erro_autorizacao', 'erro_envio', 'cancelado'].includes(nota.status)) && (
+                    <button type="button" className="link" onClick={() => executar(() => nfeApi.emit(p.id), 'NF-e enviada para autorização.')}>
+                      Emitir NF-e
+                    </button>
+                  )}
+                </td>
+                <td>
+                  {p.shipping ? (
+                    <div className="acoes">
+                      <span>{p.shipping.shipping_method}</span>
+                      {p.shipping.label_url ? (
+                        <>
+                          <a href={p.shipping.label_url} target="_blank" rel="noreferrer">
+                            Etiqueta
+                          </a>
+                          <button type="button" className="link" onClick={() => executar(() => shippingApi.tracking(p.id), 'Rastreio atualizado.')}>
+                            Rastreio
+                          </button>
+                          {p.shipping.tracking_number && <small>{p.shipping.tracking_number}</small>}
+                        </>
+                      ) : (
+                        pago && (
+                          <button type="button" className="link" onClick={() => executar(() => shippingApi.label(p.id), 'Etiqueta gerada.')}>
+                            Gerar etiqueta
+                          </button>
+                        )
+                      )}
+                    </div>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td>
+                  {p.status === 'awaiting_payment' && (
+                    <div className="acoes">
+                      <button type="button" onClick={() => executar(() => ordersApi.markPaid(p.id), 'Pagamento confirmado.')}>
+                        Confirmar pagamento
+                      </button>
+                      <button type="button" className="secundario" onClick={() => executar(() => ordersApi.cancel(p.id), 'Pedido cancelado.')}>
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {pedidos.length === 0 && <p>Nenhum pedido.</p>}
+    </div>
+  );
+}
+
+type Secao = 'payment' | 'shipping' | 'fiscal';
+type Valores = Record<string, string | boolean>;
+
+interface CampoConfig {
+  nome: string;
+  rotulo: string;
+  tipo?: 'texto' | 'segredo' | 'check';
+  ajuda?: string;
+}
+
+const CAMPOS: Record<Secao, { titulo: string; dica: string; campos: CampoConfig[] }> = {
+  payment: {
+    titulo: 'Pagamentos — Mercado Pago',
+    dica: 'No painel do Mercado Pago: Suas integrações > sua aplicação > Credenciais. Use as credenciais de TESTE para começar.',
+    campos: [
+      { nome: 'mp_public_key', rotulo: 'Public key' },
+      { nome: 'mp_access_token', rotulo: 'Access token', tipo: 'segredo' },
+      { nome: 'mp_webhook_secret', rotulo: 'Assinatura secreta (webhooks)', tipo: 'segredo' },
+    ],
+  },
+  shipping: {
+    titulo: 'Frete — Melhor Envio',
+    dica: 'Gere o token no Melhor Envio em Integrações > Permissões de acesso. O endereço abaixo é a origem dos envios.',
+    campos: [
+      { nome: 'me_token', rotulo: 'Token', tipo: 'segredo' },
+      { nome: 'me_sandbox', rotulo: 'Usar sandbox (testes)', tipo: 'check' },
+      { nome: 'contact_email', rotulo: 'E-mail técnico' },
+      { nome: 'sender_name', rotulo: 'Nome do remetente' },
+      { nome: 'sender_document', rotulo: 'CNPJ/CPF do remetente' },
+      { nome: 'sender_state_registration', rotulo: 'Inscrição estadual' },
+      { nome: 'sender_phone', rotulo: 'Telefone' },
+      { nome: 'postal_code', rotulo: 'CEP de origem' },
+      { nome: 'street', rotulo: 'Rua' },
+      { nome: 'number', rotulo: 'Número' },
+      { nome: 'complement', rotulo: 'Complemento' },
+      { nome: 'district', rotulo: 'Bairro' },
+      { nome: 'city', rotulo: 'Cidade' },
+      { nome: 'state', rotulo: 'UF' },
+    ],
+  },
+  fiscal: {
+    titulo: 'Nota fiscal — Focus NFe',
+    dica: 'Cadastre a empresa e o certificado digital A1 no painel da Focus NFe; aqui vão o token e os padrões fiscais. Confirme CFOP e CSOSN com o seu contador.',
+    campos: [
+      { nome: 'focus_token', rotulo: 'Token', tipo: 'segredo' },
+      { nome: 'focus_sandbox', rotulo: 'Usar homologação (testes)', tipo: 'check' },
+      { nome: 'auto_issue', rotulo: 'Emitir automaticamente quando o pedido for pago', tipo: 'check' },
+      { nome: 'cnpj', rotulo: 'CNPJ' },
+      { nome: 'state_registration', rotulo: 'Inscrição estadual' },
+      { nome: 'legal_name', rotulo: 'Razão social' },
+      { nome: 'trade_name', rotulo: 'Nome fantasia' },
+      { nome: 'state', rotulo: 'UF do emitente' },
+      { nome: 'nature_of_operation', rotulo: 'Natureza da operação' },
+      { nome: 'cfop_internal', rotulo: 'CFOP dentro do estado' },
+      { nome: 'cfop_interstate', rotulo: 'CFOP outro estado' },
+      { nome: 'icms_csosn', rotulo: 'CSOSN do ICMS' },
+      { nome: 'pis_cofins_cst', rotulo: 'CST do PIS/COFINS' },
+    ],
+  },
+};
+
+function AbaConfiguracoes() {
+  const [dados, setDados] = useState<Record<Secao, Valores> | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const aplicar = (config: StoreSettings) =>
+    setDados({
+      payment: { ...config.payment },
+      shipping: { ...config.shipping },
+      fiscal: { ...config.fiscal },
+    } as Record<Secao, Valores>);
+
+  useEffect(() => {
+    settingsApi
+      .get()
+      .then(aplicar)
+      .catch((e) => setErro(e.message));
+  }, []);
+
+  if (!dados) return erro ? <Mensagem texto={erro} /> : <p>Carregando...</p>;
+
+  const alterar = (secao: Secao, nome: string, valor: string | boolean) =>
+    setDados({ ...dados, [secao]: { ...dados[secao], [nome]: valor } });
+
+  const salvar = async (secao: Secao) => {
+    setErro(null);
+    setAviso(null);
+    // Envia só os campos editáveis (os "<campo>_set" são apenas informativos)
+    const valores: Record<string, unknown> = {};
+    CAMPOS[secao].campos.forEach(({ nome }) => {
+      valores[nome] = dados[secao][nome] ?? '';
+    });
+    try {
+      aplicar(await settingsApi.save({ [secao]: valores }));
+      setAviso(`${CAMPOS[secao].titulo}: configurações salvas.`);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={aviso} />
+      {(Object.keys(CAMPOS) as Secao[]).map((secao) => (
+        <form
+          key={secao}
+          className="caixa secao-config"
+          onSubmit={(e) => {
+            e.preventDefault();
+            salvar(secao);
+          }}
+        >
+          <h2>{CAMPOS[secao].titulo}</h2>
+          <p className="dica">{CAMPOS[secao].dica}</p>
+          <div className="grade-campos">
+            {CAMPOS[secao].campos.map(({ nome, rotulo, tipo }) =>
+              tipo === 'check' ? (
+                <label key={nome} className="check">
+                  <input type="checkbox" checked={Boolean(dados[secao][nome])} onChange={(e) => alterar(secao, nome, e.target.checked)} />
+                  {rotulo}
+                </label>
+              ) : (
+                <label key={nome}>
+                  {rotulo}
+                  <input
+                    type={tipo === 'segredo' ? 'password' : 'text'}
+                    autoComplete="off"
+                    value={String(dados[secao][nome] ?? '')}
+                    placeholder={tipo === 'segredo' && dados[secao][`${nome}_set`] ? '•••••• (salvo; deixe vazio para manter)' : ''}
+                    onChange={(e) => alterar(secao, nome, e.target.value)}
+                  />
+                </label>
+              ),
+            )}
+          </div>
+          <button type="submit">Salvar</button>
+        </form>
+      ))}
+    </div>
+  );
+}

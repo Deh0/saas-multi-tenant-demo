@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from django.db import connection
 from django_tenants.models import TenantMixin, DomainMixin
+from django_tenants.utils import get_public_schema_name, schema_context
 
 class Plan(models.Model):
     name = models.CharField(_("Nome"), max_length=100)
@@ -53,7 +55,27 @@ class Tenant(TenantMixin):
 
     def __str__(self):
         return self.corporate_name
-    
+
+    def delete(self, force_drop=False, *args, **kwargs):
+        """Apaga a empresa, os dados ligados a ela e (opcionalmente) o schema.
+
+        Vários models dos TENANT_APPS (Product, Category, Stock...) têm FK para
+        Tenant, mas as tabelas deles só existem no schema da própria loja. O
+        delete() padrão do django-tenants roda no schema público e apaga o schema
+        antes dos registros, então o Django não encontra essas tabelas e dá erro.
+
+        Aqui apagamos os registros DENTRO do schema da loja (onde as tabelas da
+        loja e as do schema público estão visíveis) e só depois apagamos o schema.
+        """
+        if self.schema_name == get_public_schema_name():
+            raise ValueError("O tenant público não pode ser apagado.")
+        schema = self.schema_name
+        with schema_context(schema):
+            models.Model.delete(self, *args, **kwargs)
+        if force_drop or self.auto_drop_schema:
+            with connection.cursor() as cursor:
+                cursor.execute(f"DROP SCHEMA IF EXISTS {connection.ops.quote_name(schema)} CASCADE")
+
 class DomainTenant(DomainMixin):
     tenant = models.ForeignKey(
         Tenant,

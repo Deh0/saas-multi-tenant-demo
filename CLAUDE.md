@@ -1,0 +1,97 @@
+# CLAUDE.md
+
+## Idioma
+
+Sempre responda em **português do Brasil**, mesmo quando o código, os erros ou os logs estiverem em inglês.
+Comentários no código, mensagens de commit e documentação também devem ser escritos em português.
+
+## Sobre o projeto
+
+Plataforma SaaS **multi-tenant** didática: vende planos de **e-commerce + ERP** para várias empresas, com cada empresa (tenant) isolada em seu próprio schema do PostgreSQL.
+É a versão demo pública de um projeto real, criada para ensinar Django multi-tenant, engenharia de requisitos, UML e modelagem de dados.
+Por isso, explique as decisões técnicas de forma clara e didática.
+
+## Stack
+
+- **Backend:** Python 3.11+, Django 4.2, Django REST Framework, django-tenants, python-decouple
+- **Banco:** PostgreSQL (engine `django_tenants.postgresql_backend`), um schema por tenant
+- **Frontend:** React 19 + TypeScript (Create React App / `react-scripts`), separado do Django e consumindo a API REST
+- **Infra:** Docker + Docker Compose, Digital Ocean
+- **Integrações externas:** Mercado Pago, Focus NF-e, Correios (entre outras em `backend/apps/integrations/`)
+
+## Estrutura
+
+```
+backend/
+  config/settings/      base.py, development.py, production.py, test.py
+  apps/shared/          apps do schema público (core, tenants, users)
+  apps/modules/         apps de cada tenant (catalog, orders, inventory, nfe, payments...)
+  apps/integrations/    integrações com serviços externos
+  apps/management/      ERP
+  api/v1/               rotas e views da API REST versionada
+  requirements/         base.txt, development.txt, production.txt
+frontend/
+  src/                  App React (src/services/api.ts faz as chamadas à API)
+docs/
+  geral/, ecommerce/, erp/   requisitos, casos de uso, diagramas e modelagem
+```
+
+## Regras do multi-tenant (importante)
+
+- `SHARED_APPS` (em `backend/config/settings/base.py`) vão para o schema **public**. `TENANT_APPS` são criados em **cada** schema de tenant.
+- Ao criar um app novo, decida conscientemente se ele é compartilhado ou por tenant e registre-o na lista certa.
+- `TENANT_MODEL = "tenants.Tenant"` e `TENANT_DOMAIN_MODEL = "tenants.DomainTenant"`.
+- `TenantMainMiddleware` deve continuar sendo o **primeiro** middleware.
+- Migrações: use `python manage.py migrate_schemas` (`--shared` para o schema público), e não o `migrate` comum.
+- Nunca escreva código que permita um tenant acessar dados de outro.
+- Rotas: `config/urls.py` são as das lojas; `config/urls_public.py`, as do domínio público (`PUBLIC_SCHEMA_URLCONF`). APIs de loja não podem ir para as rotas públicas.
+- Usuários ficam no schema público (compartilhados entre lojas). Para alterar dados de uma loja, use as permissões de `apps/shared/core/permissions.py` (`IsTenantStaff`, `IsTenantStaffOrReadOnly`), que exigem `UserMaster`/`Employee` daquela loja. Estar logado não basta.
+- Integrações externas (Mercado Pago, Focus NFe, Melhor Envio): clientes HTTP em `apps/integrations/<serviço>/client.py`, regras nos `services.py` dos módulos. Cada loja tem as próprias credenciais (configuradas no painel), guardadas com `EncryptedTextField` e nunca devolvidas pela API. Preços e totais são sempre recalculados no servidor. Guia em `docs/integracoes.md`; testes simulam as APIs com `responses` (`IntegracoesTestCase`); `backend/scripts/simulador_apis.py` simula as APIs para testes manuais.
+- Regras de negócio ficam em `services.py` (ex.: `apps/modules/inventory/services.py`, `apps/modules/orders/services.py`), não nas views.
+
+## Comandos úteis (rodar dentro de `backend/`)
+
+```bash
+pip install -r requirements/development.txt -r requirements/base.txt
+python manage.py migrate_schemas --shared
+python manage.py migrate_schemas
+python manage.py criar_tenant --publico --nome "Plataforma" --email contato@plataforma.com --dominio localhost
+python manage.py criar_tenant --nome "Loja X" --email contato@lojax.com --dominio lojax.localhost
+python manage.py runserver
+pytest
+black . && isort . && flake8
+```
+
+Testes: `pytest` usa `config/settings/test.py` e um PostgreSQL real. Testes de API herdam de `LojaTestCase` (`apps/shared/core/testing.py`), que cria uma loja de teste com schema próprio.
+
+Com Docker (Django + PostgreSQL), também dentro de `backend/`:
+
+```bash
+docker compose -f docker/docker-compose-backend.yml up --build
+```
+
+Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `Authorization: Bearer <access>`.
+O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
+
+Produção: `docker-compose.prod.yml` na raiz (PostgreSQL + gunicorn + nginx com o React compilado). Guia em `docs/deploy.md`.
+
+Frontend (dentro de `frontend/`):
+
+```bash
+npm install
+npm start
+npm test
+```
+
+## Configuração
+
+- Segredos e configs vêm de variáveis de ambiente via `python-decouple` (ex.: `SECRET_KEY`, `DJANGO_SETTINGS_MODULE`).
+- O settings padrão é `config.settings.development`.
+- **Nunca** commite `.env`, senhas ou chaves de API.
+
+## Convenções
+
+- Python formatado com **black** e **isort**, verificado com **flake8**.
+- Endpoints novos ficam em `backend/api/v1/<modulo>/` (com `views.py` e `urls.py`).
+- Ao alterar models, gere as migrações do app correspondente.
+- Mantenha a documentação em `docs/` coerente com mudanças nos requisitos ou na modelagem.

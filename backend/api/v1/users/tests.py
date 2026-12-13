@@ -1,0 +1,40 @@
+from apps.shared.core.testing import LojaTestCase
+
+
+class AutenticacaoTests(LojaTestCase):
+    def test_cadastro_login_e_me(self):
+        api = self.cliente_api()
+        cadastro = api.post(
+            "/api/v1/auth/register/",
+            {
+                "email": "nova@email.com",
+                "password": "uma-senha-boa-123",
+                "name": "Nova",
+                "surname": "Cliente",
+                "cpf": "123",
+            },
+        )
+        self.assertEqual(cadastro.status_code, 201, cadastro.data)
+        self.assertNotIn("password", cadastro.data)
+
+        token = api.post("/api/v1/auth/token/", {"email": "nova@email.com", "password": "uma-senha-boa-123"})
+        self.assertEqual(token.status_code, 200)
+
+        api.credentials(HTTP_AUTHORIZATION=f"Bearer {token.data['access']}")
+        me = api.get("/api/v1/auth/me/")
+        self.assertEqual(me.data["email"], "nova@email.com")
+        self.assertFalse(me.data["is_tenant_staff"])
+
+    def test_senha_fraca_e_recusada(self):
+        resposta = self.cliente_api().post(
+            "/api/v1/auth/register/",
+            {"email": "x@email.com", "password": "123", "name": "X", "surname": "Y", "cpf": "999"},
+        )
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("password", resposta.data)
+
+    def test_me_indica_equipe_da_loja(self):
+        self.assertTrue(self.cliente_api(self.dono).get("/api/v1/auth/me/").data["is_tenant_staff"])
+
+    def test_listagem_de_usuarios_so_para_admin(self):
+        self.assertEqual(self.cliente_api(self.dono).get("/api/v1/users/").status_code, 403)

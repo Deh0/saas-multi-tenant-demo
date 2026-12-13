@@ -1,0 +1,8 @@
+[flake8]
+max-line-length = 120
+exclude = migrations,__pycache__,venv
+# E203: conflita com a formatação do black
+extend-ignore = E203
+per-file-ignores =
+    # simulador de testes: código compacto de propósito
+    scripts/simulador_apis.py: E501,E701,E702
