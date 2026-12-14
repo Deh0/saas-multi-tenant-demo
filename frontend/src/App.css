@@ -202,3 +202,5 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .notificacoes li.nao-lida { border-left: 4px solid var(--cor-primaria); }
 .notificacoes li.lida { opacity: 0.75; }
 .notificacoes p { margin: 0.2rem 0; }
+.balcao input.quantidade { width: 4.5rem; }
+.total-balcao { font-size: 1.3rem; margin: 0.8rem 0; }

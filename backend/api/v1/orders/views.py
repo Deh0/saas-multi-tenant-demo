@@ -15,6 +15,7 @@ from .serializers import (
     CheckoutSerializer,
     CouponPreviewSerializer,
     OrderSerializer,
+    PosSaleSerializer,
     ShippingQuoteSerializer,
 )
 
@@ -138,7 +139,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     def get_queryset(self):
         qs = (
-            Order.objects.select_related("user")
+            Order.objects.select_related("user", "sold_by", "coupon")
             .prefetch_related("items", "history", "payments", "shippings", "invoices")
             .order_by("-created_at")
         )
@@ -155,6 +156,30 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         except services.RegraDeNegocio as e:
             return erro(str(e))
         return Response(OrderSerializer(order).data)
+
+    @action(detail=False, methods=["post"], url_path="pos", permission_classes=[IsTenantStaff])
+    def pos(self, request):
+        """Venda no balcão (RF051): POST {items:[{variant, quantity}], payment_method, customer?, discount?}."""
+        from apps.modules.orders import balcao
+
+        entrada = PosSaleSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        dados = entrada.validated_data
+        try:
+            cliente = None
+            if dados.get("customer"):
+                c = dados["customer"]
+                cliente = balcao.cliente_por_cpf(c["cpf"], c.get("name", ""), c.get("surname", ""), c.get("email", ""))
+            order = balcao.vender(
+                request.user,
+                [(i["variant"], i["quantity"]) for i in dados["items"]],
+                dados["payment_method"],
+                cliente=cliente,
+                desconto=dados.get("discount") or 0,
+            )
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["get"], url_path="export", permission_classes=[IsTenantStaff])
     def export(self, request):

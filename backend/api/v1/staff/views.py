@@ -180,6 +180,7 @@ class FuncionarioViewSet(
         return Response(
             {
                 **FuncionarioSerializer(funcionario).data,
+                "desempenho": servico.desempenho(funcionario),
                 "atividades": [
                     {"data": a.created_at, "acao": a.action, "detalhes": a.details}
                     for a in servico.atividades(funcionario)

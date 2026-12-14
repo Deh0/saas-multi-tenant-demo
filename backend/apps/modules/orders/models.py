@@ -108,6 +108,14 @@ class Order(models.Model):
     # Cópia do endereço no momento da compra: é o registro válido da entrega.
     delivery_address_snapshot = models.JSONField(_("Endereço (snapshot)"), default=dict)
 
+    # Canal da venda: loja online ou balcão (PDV, RF051) e quem vendeu (RF051.1)
+    CANAIS = [("online", _("Loja online")), ("balcao", _("Balcão"))]
+    channel = models.CharField(_("Canal"), max_length=10, choices=CANAIS, default="online")
+    sold_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="vendas_realizadas", verbose_name=_("Vendido por"),
+    )
+
     # Cupom usado no pedido (o desconto concedido fica em discount_value e em CouponUsage)
     coupon = models.ForeignKey(
         "coupons.Coupon", on_delete=models.SET_NULL, related_name="orders",

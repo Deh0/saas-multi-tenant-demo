@@ -170,6 +170,7 @@ class OrderSerializer(serializers.ModelSerializer):
     payments = PaymentSerializer(many=True, read_only=True)
     invoice = serializers.SerializerMethodField()
     coupon_code = serializers.CharField(source="coupon.code", read_only=True, default=None)
+    sold_by_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -182,6 +183,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "discount_value",
             "coupon_code",
             "total_price",
+            "channel",
+            "sold_by_name",
             "items",
             "history",
             "delivery_address",
@@ -192,6 +195,9 @@ class OrderSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_sold_by_name(self, obj):
+        return obj.sold_by.get_full_name() if obj.sold_by_id else None
+
     def get_shipping(self, obj):
         envio = obj.shippings.first()
         return ShippingSerializer(envio).data if envio else None
@@ -199,3 +205,22 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_invoice(self, obj):
         nota = obj.invoices.order_by("-id").first()  # a tentativa mais recente
         return InvoiceSerializer(nota).data if nota else None
+
+
+class PosItemSerializer(serializers.Serializer):
+    variant = serializers.PrimaryKeyRelatedField(queryset=ProductVariant.objects.select_related("product"))
+    quantity = serializers.IntegerField(min_value=1)
+
+
+class PosCustomerSerializer(serializers.Serializer):
+    cpf = serializers.CharField(max_length=14)
+    name = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    surname = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+
+
+class PosSaleSerializer(serializers.Serializer):
+    items = PosItemSerializer(many=True)
+    payment_method = serializers.CharField()
+    customer = PosCustomerSerializer(required=False, allow_null=True)
+    discount = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, default=0)

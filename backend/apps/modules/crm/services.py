@@ -57,6 +57,7 @@ def clientes():
     return (
         get_user_model()
         .objects.filter(is_active=True, master_profile__isnull=True, employee_profile__isnull=True)
+        .exclude(email="consumidor-final@balcao.invalid")  # conta genérica do balcão
         .annotate(
             pedidos=Count("orders", filter=Q(orders__status__in=STATUS_VENDIDOS), distinct=True),
             total_gasto=Sum("orders__total_price", filter=Q(orders__status__in=STATUS_VENDIDOS)),

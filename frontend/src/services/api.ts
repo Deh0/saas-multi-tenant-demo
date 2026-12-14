@@ -422,6 +422,13 @@ export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
   cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
   markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+  // Venda no balcão (PDV): o servidor recalcula preços e total
+  venderNoBalcao: (dados: {
+    items: { variant: number; quantity: number }[];
+    payment_method: string;
+    discount?: string;
+    customer?: { cpf: string; name?: string; surname?: string; email?: string } | null;
+  }) => post<Order>('/api/v1/orders/pos/', dados),
   exportCsv: (inicio?: string, fim?: string) =>
     baixarArquivo(`/api/v1/orders/export/${query({ start: inicio, end: fim })}`, `pedidos${inicio ? `-${inicio}` : ''}.csv`),
   summary: (dias = 30) => request<SalesSummary>(`/api/v1/orders/summary/?days=${dias}`),

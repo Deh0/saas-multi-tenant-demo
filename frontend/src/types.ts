@@ -226,6 +226,7 @@ export interface Funcionario {
   dois_fatores: boolean;
   ultimo_acesso: string | null;
   senha_provisoria?: string;
+  desempenho?: { dias: number; vendas: number; total: string };
   atividades?: { data: string; acao: string; detalhes: Record<string, unknown> }[];
 }
 
@@ -396,6 +397,8 @@ export interface Order {
   freight_value: string;
   discount_value: string;
   coupon_code?: string | null;
+  channel?: 'online' | 'balcao';
+  sold_by_name?: string | null;
   total_price: string;
   items: {
     id: number;

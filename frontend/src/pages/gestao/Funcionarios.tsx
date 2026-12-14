@@ -202,6 +202,12 @@ export default function Funcionarios() {
             Admissão: {perfil.admission_date ? perfil.admission_date.split('-').reverse().join('/') : '—'}
             {perfil.termination_date && ` · Desligamento: ${perfil.termination_date.split('-').reverse().join('/')}`}
           </p>
+          {perfil.desempenho && (
+            <p>
+              Vendas no balcão nos últimos {perfil.desempenho.dias} dias: <strong>{perfil.desempenho.vendas}</strong> (
+              {Number(perfil.desempenho.total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})
+            </p>
+          )}
           <h3>Atividades recentes</h3>
           <ul className="lista-simples">
             {(perfil.atividades ?? []).map((a, i) => (

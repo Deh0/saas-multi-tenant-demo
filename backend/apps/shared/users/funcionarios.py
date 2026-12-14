@@ -144,3 +144,18 @@ def cargo_do_usuario(user):
     if funcionario is None:
         return None
     return funcionario.role.name if funcionario.role else (funcionario.employee_function or "Equipe")
+
+
+def desempenho(funcionario, dias=30):
+    """RF051.1/RF086: vendas no balcão feitas pela pessoa nos últimos `dias`."""
+    from django.db.models import Count, Sum
+
+    from apps.modules.orders.models import Order
+
+    desde = timezone.now() - timedelta(days=dias)
+    dados = (
+        Order.objects.filter(sold_by=funcionario.user, created_at__gte=desde)
+        .exclude(status="canceled")
+        .aggregate(vendas=Count("id"), total=Sum("total_price"))
+    )
+    return {"dias": dias, "vendas": dados["vendas"], "total": str(dados["total"] or "0.00")}

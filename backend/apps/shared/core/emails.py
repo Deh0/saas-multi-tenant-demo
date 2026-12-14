@@ -42,6 +42,9 @@ def url_da_loja(caminho="/", tenant=None):
 
 def enviar_email(para, assunto, texto, tenant=None):
     """Envia um e-mail de texto simples em nome da loja. Retorna True se enviou."""
+    if not para or para.endswith(".invalid"):
+        # Contas sem e-mail (consumidor final do balcão) ou anonimizadas: não há para quem enviar
+        return False
     remetente = settings.DEFAULT_FROM_EMAIL
     if "<" not in remetente:
         # Mostra o nome da loja como remetente: "Loja X <nao-responda@plataforma.com>"
