@@ -63,3 +63,6 @@ CADASTRO_ABERTO = config("CADASTRO_ABERTO", default=False, cast=bool)
 # HSTS: faz o navegador usar sempre HTTPS. Ative (ex.: 31536000 = 1 ano) só depois de
 # confirmar que o HTTPS funciona em todos os subdomínios, pois é difícil desfazer.
 SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)
+
+# Links nos e-mails sempre em HTTPS
+LINKS_ESQUEMA = config("LINKS_ESQUEMA", default="https")

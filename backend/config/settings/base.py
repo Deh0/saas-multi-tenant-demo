@@ -241,3 +241,22 @@ LIMITES_DE_TAXA = {
 # Quantos proxies confiáveis ficam na frente do Django (usado para descobrir o IP real
 # do cliente no X-Forwarded-For). Desenvolvimento: 0. Produção (Cloudflare + nginx): 2.
 NUM_PROXIES = config('NUM_PROXIES', default=0, cast=int)
+
+# ------------------------------------------------------------------ E-MAIL
+# Em desenvolvimento os e-mails aparecem no terminal (console). Em produção configure um
+# provedor SMTP (ex.: Amazon SES, Brevo, Zoho) no .env. Nunca commite a senha do SMTP.
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+EMAIL_TIMEOUT = 10  # segundos: um SMTP lento não pode travar a requisição do cliente
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='nao-responda@localhost')
+
+# Como montar os links enviados por e-mail (ex.: redefinição de senha). O domínio vem SEMPRE
+# do cadastro da loja no banco, nunca do cabeçalho Host da requisição (que pode ser forjado).
+LINKS_ESQUEMA = config('LINKS_ESQUEMA', default='http')  # "https" em produção
+LINKS_PORTA = config('LINKS_PORTA', default='')  # ex.: "3000" para o React em desenvolvimento
+# Validade do link de redefinição de senha (o padrão do Django é 3 dias; usamos 1 hora)
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=3600, cast=int)

@@ -160,6 +160,12 @@ export const authApi = {
   register: (dados: { email: string; password: string; name: string; surname: string; cpf: string }) =>
     post<User>('/api/v1/auth/register/', dados),
   me: () => request<User>('/api/v1/auth/me/'),
+  // Recuperação de senha: a resposta é sempre a mesma, exista a conta ou não
+  pedirRedefinicao: (email: string) => post<{ detail: string }>('/api/v1/auth/password-reset/', { email }),
+  redefinirSenha: (uid: string, token: string, new_password: string) =>
+    post<{ detail: string }>('/api/v1/auth/password-reset/confirm/', { uid, token, new_password }),
+  trocarSenha: (current_password: string, new_password: string) =>
+    post<{ detail: string }>('/api/v1/auth/password-change/', { current_password, new_password }),
   // Revoga o refresh no servidor; os tokens locais são apagados mesmo se a rede falhar.
   async logout() {
     const refresh = tokens.refresh;

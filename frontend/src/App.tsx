@@ -7,10 +7,12 @@ import { CartProvider } from './contexts/CartContext';
 import Cadastro from './pages/Cadastro';
 import Carrinho from './pages/Carrinho';
 import Checkout from './pages/Checkout';
+import EsqueciSenha from './pages/EsqueciSenha';
 import Login from './pages/Login';
 import MeusPedidos from './pages/MeusPedidos';
 import Pagamento from './pages/Pagamento';
 import Painel from './pages/Painel';
+import RedefinirSenha from './pages/RedefinirSenha';
 import Vitrine from './pages/Vitrine';
 
 export default function App() {
@@ -24,6 +26,8 @@ export default function App() {
               <Route index element={<Vitrine />} />
               <Route path="login" element={<Login />} />
               <Route path="cadastro" element={<Cadastro />} />
+              <Route path="esqueci-senha" element={<EsqueciSenha />} />
+              <Route path="redefinir-senha" element={<RedefinirSenha />} />
               <Route path="carrinho" element={<Carrinho />} />
               <Route path="checkout" element={<Checkout />} />
               <Route path="pedidos" element={<MeusPedidos />} />

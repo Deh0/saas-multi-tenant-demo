@@ -20,10 +20,8 @@ DATABASE_ROUTERS = [
 
 # para que o host errado dê erro em vez de cair no publico 
 SHOW_PUBLIC_IF_NO_TENANT_FOUND = False
-# EMAIL_BACKEND = config(
-#     'EMAIL_BACKEND',
-#     default='django.core.mail.backends.console.EmailBackend'
-# )
+# E-mails: o backend de console já é o padrão (veja base.py). O React roda na porta 3000.
+LINKS_PORTA = config('LINKS_PORTA', default='3000')
 
 # Em desenvolvimento, as APIs externas podem apontar para servidores falsos (simuladores).
 # Deixe vazio para usar os ambientes de teste (sandbox) oficiais.

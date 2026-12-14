@@ -2,7 +2,7 @@ from django.urls import path
 
 from apps.shared.users.tenant_jwt_views import LogoutView, TenantTokenObtainPairView, TenantTokenRefreshView
 
-from .views import AuditLogView, MeView, RegisterView
+from .views import AuditLogView, ChangePasswordView, MeView, PasswordResetConfirmView, PasswordResetView, RegisterView
 
 urlpatterns = [
     # POST {"email": "...", "password": "..."} -> {"access": "...", "refresh": "..."}
@@ -17,5 +17,9 @@ urlpatterns = [
     # POST {"email", "password", "name", "surname", "cpf"} -> cria a conta de cliente NESTA loja
     path("register/", RegisterView.as_view(), name="register"),
     # GET -> trilha de auditoria da loja (somente a equipe)
+    # Recuperação de senha por e-mail e troca de senha logado
+    path("password-reset/", PasswordResetView.as_view(), name="password_reset"),
+    path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
+    path("password-change/", ChangePasswordView.as_view(), name="password_change"),
     path("audit/", AuditLogView.as_view(), name="audit"),
 ]

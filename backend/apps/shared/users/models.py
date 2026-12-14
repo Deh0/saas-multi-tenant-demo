@@ -113,9 +113,7 @@ class Address(models.Model):
         ("billing", _("Cobrança")),
     ]
 
-    user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="addresses", verbose_name=_("Usuário")
-    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses", verbose_name=_("Usuário"))
     cep = models.CharField(_("CEP"), max_length=9)
     street = models.CharField(_("Logradouro"), max_length=255)
     number = models.CharField(_("Número"), max_length=20)
@@ -123,9 +121,7 @@ class Address(models.Model):
     district = models.CharField(_("Bairro"), max_length=255)
     city = models.CharField(_("Cidade"), max_length=100)
     state = models.CharField(_("Estado"), max_length=2)
-    address_type = models.CharField(
-        _("Tipo de Endereço"), max_length=20, choices=ADDRESS_TYPE, default="residential"
-    )
+    address_type = models.CharField(_("Tipo de Endereço"), max_length=20, choices=ADDRESS_TYPE, default="residential")
     status = models.CharField(_("Status"), max_length=20, choices=STATUS_CHOICES, default="active")
     is_main = models.BooleanField(_("Endereço Principal"), default=False)
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
@@ -167,13 +163,21 @@ class Employee(models.Model):
         User, on_delete=models.CASCADE, related_name="employee_profile", verbose_name=_("Usuário")
     )
     role = models.ForeignKey(
-        Role, on_delete=models.SET_NULL, related_name="employees",
-        verbose_name=_("Cargo"), blank=True, null=True,
+        Role,
+        on_delete=models.SET_NULL,
+        related_name="employees",
+        verbose_name=_("Cargo"),
+        blank=True,
+        null=True,
     )
     # Fica no schema público; a checagem de "pertence a esta loja" é feita no clean().
     corporate_email = models.ForeignKey(
-        "tenants.CorporateEmail", on_delete=models.SET_NULL, related_name="employees",
-        verbose_name=_("Email Corporativo"), blank=True, null=True,
+        "tenants.CorporateEmail",
+        on_delete=models.SET_NULL,
+        related_name="employees",
+        verbose_name=_("Email Corporativo"),
+        blank=True,
+        null=True,
     )
     employee_function = models.CharField(_("Função"), max_length=255, blank=True, null=True)
     salary = models.DecimalField(_("Salário"), max_digits=10, decimal_places=2, blank=True, null=True)
@@ -194,9 +198,7 @@ class Employee(models.Model):
 
         if self.corporate_email_id and tenant is not None:
             if self.corporate_email.tenant.schema_name != tenant.schema_name:
-                raise ValidationError(
-                    {"corporate_email": _("O e-mail corporativo precisa pertencer a esta empresa.")}
-                )
+                raise ValidationError({"corporate_email": _("O e-mail corporativo precisa pertencer a esta empresa.")})
 
         # Limite de usuários do plano (None = ilimitado)
         if not self.pk and tenant is not None and hasattr(tenant, "plan"):
@@ -221,9 +223,7 @@ class UserMaster(models.Model):
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name="master_profile", verbose_name=_("Usuário")
     )
-    master_type = models.CharField(
-        _("Tipo de Master"), max_length=20, choices=MASTER_TYPE_CHOICES, default="primary"
-    )
+    master_type = models.CharField(_("Tipo de Master"), max_length=20, choices=MASTER_TYPE_CHOICES, default="primary")
     can_manage_billing = models.BooleanField(_("Pode Gerenciar Cobrança"), default=False)
     can_manage_users = models.BooleanField(_("Pode Gerenciar Usuários"), default=False)
     can_manage_domains = models.BooleanField(_("Pode Gerenciar Domínios"), default=False)
@@ -258,9 +258,7 @@ class LGPDConsent(models.Model):
         ("data_processing", _("Processamento de Dados")),
     ]
 
-    user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="lgpd_consents", verbose_name=_("Usuário")
-    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="lgpd_consents", verbose_name=_("Usuário"))
     consent_type = models.CharField(
         _("Tipo de Consentimento"), max_length=50, choices=CONSENT_TYPE, default="marketing"
     )
@@ -277,6 +275,7 @@ class LGPDConsent(models.Model):
 
     def __str__(self):
         return f'{self.user.email} - {self.consent_type} - {"Aceito" if self.accepted else "Não Aceito"}'
+
 
 class AuditLog(models.Model):
     """Trilha de auditoria das ações sensíveis (LGPD e segurança, RNF020/RNF103.2).

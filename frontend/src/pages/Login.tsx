@@ -46,6 +46,9 @@ export default function Login() {
         </button>
       </form>
       <p>
+        <Link to="/esqueci-senha">Esqueci minha senha</Link>
+      </p>
+      <p>
         Ainda não tem conta? <Link to="/cadastro">Cadastre-se</Link>
       </p>
     </section>
