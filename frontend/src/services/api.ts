@@ -200,7 +200,8 @@ export const authApi = {
   me: () => request<User>('/api/v1/auth/me/'),
   // Verificação em duas etapas (app autenticador)
   setup2fa: () => post<{ secret: string; otpauth_url: string }>('/api/v1/auth/2fa/setup/'),
-  enable2fa: (code: string) => post<{ detail: string }>('/api/v1/auth/2fa/enable/', { code }),
+  enable2fa: (password: string, code: string) =>
+    post<{ detail: string }>('/api/v1/auth/2fa/enable/', { password, code }),
   disable2fa: (password: string, code: string) =>
     post<{ detail: string }>('/api/v1/auth/2fa/disable/', { password, code }),
   confirmarEmail: (token: string) => post<{ detail: string }>('/api/v1/auth/verify-email/', { token }),

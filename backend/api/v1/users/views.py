@@ -252,7 +252,11 @@ class TwoFactorSetupView(APIView):
 
 
 class TwoFactorEnableView(APIView):
-    """POST {"code"}: confirma que o app autenticador gera os códigos certos e ativa."""
+    """POST {"password", "code"}: confirma o app autenticador e ativa.
+
+    Exige a senha: sem ela, quem roubasse uma sessão aberta poderia ativar o 2FA com o
+    celular DELE e trancar o dono legítimo fora da conta.
+    """
 
     permission_classes = [permissions.IsAuthenticated]
     throttle_classes = [LimiteDeTaxa]
@@ -262,6 +266,8 @@ class TwoFactorEnableView(APIView):
         user = request.user
         if totp.ativo(user) or not user.totp_secret:
             return Response({"detail": "Comece pela configuração (gerar o QR code)."}, status=400)
+        if not user.check_password(request.data.get("password") or ""):
+            return Response({"password": ["Senha incorreta."]}, status=400)
         if not totp.verificar(user, request.data.get("code"), salvar=False):
             return Response({"code": ["Código inválido. Confira a hora do celular e tente de novo."]}, status=400)
         totp.ativar(user)

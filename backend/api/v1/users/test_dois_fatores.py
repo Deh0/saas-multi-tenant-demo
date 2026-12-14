@@ -16,7 +16,9 @@ class DoisFatoresTests(LojaTestCase):
         api = self.cliente_api(user)
         dados = api.post("/api/v1/auth/2fa/setup/").data
         self.assertIn("otpauth://totp/", dados["otpauth_url"])
-        resposta = api.post("/api/v1/auth/2fa/enable/", {"code": totp.codigo_atual(dados["secret"])})
+        resposta = api.post(
+            "/api/v1/auth/2fa/enable/", {"password": "senha-forte-123", "code": totp.codigo_atual(dados["secret"])}
+        )
         self.assertEqual(resposta.status_code, 200, resposta.data)
         user.refresh_from_db()
         return dados["secret"]
@@ -31,7 +33,12 @@ class DoisFatoresTests(LojaTestCase):
     def test_ativar_exige_codigo_valido_e_fica_auditado(self):
         api = self.cliente_api(self.dono)
         api.post("/api/v1/auth/2fa/setup/")
+        segredo = api.post("/api/v1/auth/2fa/setup/").data["secret"]
         self.assertEqual(api.post("/api/v1/auth/2fa/enable/", {"code": "000000"}).status_code, 400)
+        # Código certo, mas sem a senha (ex.: sessão roubada): recusado
+        sem_senha = api.post("/api/v1/auth/2fa/enable/", {"code": totp.codigo_atual(segredo)})
+        self.assertEqual(sem_senha.status_code, 400)
+        self.assertIn("password", sem_senha.data)
         self.ativar(self.dono)
         self.assertTrue(api.get("/api/v1/auth/me/").data["two_factor_enabled"])
         self.assertTrue(AuditLog.objects.filter(action=AuditLog.DOIS_FATORES_ATIVADO).exists())

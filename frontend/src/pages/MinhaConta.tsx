@@ -202,6 +202,19 @@ function DoisFatores() {
     }
   };
 
+  const campoSenha = (
+    <label>
+      Senha
+      <input
+        type="password"
+        required
+        autoComplete="current-password"
+        value={senha}
+        onChange={(e) => setSenha(e.target.value)}
+      />
+    </label>
+  );
+
   const campoCodigo = (
     <label>
       Código de 6 dígitos do app
@@ -233,13 +246,14 @@ function DoisFatores() {
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            acao(() => authApi.enable2fa(codigo), true);
+            acao(() => authApi.enable2fa(senha, codigo), true);
           }}
         >
           <p>1. No app autenticador, leia o QR code (ou digite a chave):</p>
           <QRCodeSVG value={config.otpauth_url} size={176} marginSize={2} title="QR code da verificação em duas etapas" />
           <code className="chave-2fa">{config.secret}</code>
-          <p>2. Digite o código que aparece no app para confirmar:</p>
+          <p>2. Confirme com a sua senha e o código que aparece no app:</p>
+          {campoSenha}
           {campoCodigo}
           <button type="submit">Confirmar e ativar</button>
         </form>
@@ -251,16 +265,7 @@ function DoisFatores() {
             acao(() => authApi.disable2fa(senha, codigo), false);
           }}
         >
-          <label>
-            Senha
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-            />
-          </label>
+          {campoSenha}
           {campoCodigo}
           <button type="submit" className="secundario">
             Desativar
