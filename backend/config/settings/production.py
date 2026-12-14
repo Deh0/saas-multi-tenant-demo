@@ -108,3 +108,22 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
     "SERVE_AUTHENTICATION": ["rest_framework.authentication.SessionAuthentication"],
 }
+
+# Fotos de produto: por padrão ficam no disco do servidor (volume media_data, servido pelo nginx).
+# Para guardar no Spaces da Digital Ocean (recomendado com muitas lojas), preencha no .env:
+#   MEDIA_BUCKET, MEDIA_ENDPOINT (ex.: https://nyc3.digitaloceanspaces.com),
+#   MEDIA_ACCESS_KEY e MEDIA_SECRET_KEY.
+if config("MEDIA_BUCKET", default=""):
+    STORAGES = {
+        **STORAGES,
+        "default": {
+            "BACKEND": "apps.shared.core.storage.TenantS3Storage",
+            "OPTIONS": {
+                "bucket_name": config("MEDIA_BUCKET"),
+                "endpoint_url": config("MEDIA_ENDPOINT"),
+                "access_key": config("MEDIA_ACCESS_KEY"),
+                "secret_key": config("MEDIA_SECRET_KEY"),
+                "querystring_auth": False,
+            },
+        },
+    }

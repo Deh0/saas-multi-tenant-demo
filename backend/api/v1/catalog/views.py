@@ -1,8 +1,12 @@
 from django.db.models import F, Prefetch, Q, Sum
 from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters, viewsets
+from rest_framework import filters, status, viewsets
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.modules.catalog.models import (
     Category,
@@ -14,7 +18,7 @@ from apps.modules.catalog.models import (
     ProductVariant,
 )
 from apps.modules.inventory.services import obter_estoque, variacao_padrao
-from apps.shared.core.permissions import is_tenant_staff
+from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
 
 from .permissions import IsStaffOrReadOnly
 from .serializers import (
@@ -131,6 +135,23 @@ class ProductImageViewSet(ActiveOnlyForPublicMixin, viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["product", "variant", "is_primary"]
 
+    def update(self, request, *args, **kwargs):
+        # O banco aceita só UMA foto principal por produto: para trocar, a atual é desmarcada
+        # ANTES da validação (senão a restrição de unicidade recusa), tudo na mesma transação.
+        from django.db import transaction
+
+        with transaction.atomic():
+            if str(request.data.get("is_primary", "")).lower() in ("true", "1"):
+                imagem = self.get_object()
+                ProductImage.objects.filter(product=imagem.product).exclude(pk=imagem.pk).update(is_primary=False)
+            return super().update(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        from apps.shared.core.uploads import apagar_arquivo
+
+        apagar_arquivo(instance.image_url)  # não deixa o arquivo órfão no disco/Spaces
+        instance.delete()
+
 
 class ProductDetailViewSet(ActiveOnlyForPublicMixin, viewsets.ModelViewSet):
     queryset = ProductDetail.objects.select_related("product").order_by("pk")
@@ -153,3 +174,34 @@ class FavoriteViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Favorite.objects.none()
         return Favorite.objects.filter(user=self.request.user).order_by("-created_at")
+
+
+class UploadImagemProdutoView(APIView):
+    """POST multipart {image, alt_text?, is_primary?} em /api/v1/catalog/products/<slug>/upload-image/.
+
+    A imagem é validada e regravada em WebP (sem metadados) por apps/shared/core/uploads.py.
+    """
+
+    permission_classes = [IsTenantStaff]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, slug):
+        from apps.shared.core.uploads import ImagemInvalida, salvar_imagem, url_publica
+
+        produto = get_object_or_404(Product, slug=slug)
+        try:
+            caminho = salvar_imagem(request.FILES.get("image"))
+        except ImagemInvalida as erro:
+            return Response({"image": [str(erro)]}, status=status.HTTP_400_BAD_REQUEST)
+        primeira = not produto.images.exists()
+        principal = primeira or str(request.data.get("is_primary", "")).lower() in ("true", "1")
+        if principal:
+            produto.images.update(is_primary=False)
+        imagem = ProductImage.objects.create(
+            product=produto,
+            image_url=url_publica(caminho, request),
+            alt_text=(request.data.get("alt_text") or produto.name)[:255],
+            is_primary=principal,
+            position=produto.images.count(),
+        )
+        return Response(ProductImageSerializer(imagem).data, status=status.HTTP_201_CREATED)

@@ -49,6 +49,15 @@ import {
   User,
 } from '../types';
 
+export interface FotoProduto {
+  id: number;
+  product: number;
+  image_url: string;
+  alt_text: string | null;
+  is_primary: boolean;
+  position: number;
+}
+
 export const API_URL =
   process.env.REACT_APP_API_URL ?? `${window.location.protocol}//${window.location.hostname}:8000`;
 
@@ -131,7 +140,8 @@ async function executarRenovacao(): Promise<boolean> {
 
 export async function request<T>(caminho: string, opcoes: RequestInit = {}, tentarRenovar = true): Promise<T> {
   const headers = new Headers(opcoes.headers);
-  if (opcoes.body) headers.set('Content-Type', 'application/json');
+  // FormData (envio de arquivo): o navegador define o Content-Type com o "boundary" sozinho
+  if (opcoes.body && !(opcoes.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   // O token vai em X-Access-Token (e não em Authorization), porque no modo privado o
   // navegador usa o Authorization para a senha do site. Veja SIMPLE_JWT no backend.
   if (tokens.access) headers.set('X-Access-Token', `Bearer ${tokens.access}`);
@@ -379,6 +389,16 @@ export const catalogApi = {
   // Produtos são buscados e alterados pelo slug (lookup_field da API)
   updateProduct: (slug: string, dados: Partial<Product>) => patch<Product>(`/api/v1/catalog/products/${slug}/`, dados),
   categories: () => request<Paginated<Category>>('/api/v1/catalog/categories/'),
+  // Fotos: o servidor valida a imagem e regrava em WebP sem metadados
+  fotos: (productId: number) =>
+    request<Paginated<FotoProduto>>(`/api/v1/catalog/images/?product=${productId}`),
+  enviarFoto: (slug: string, arquivo: File) => {
+    const dados = new FormData();
+    dados.append('image', arquivo);
+    return request<FotoProduto>(`/api/v1/catalog/products/${slug}/upload-image/`, { method: 'POST', body: dados });
+  },
+  tornarPrincipal: (id: number) => patch<FotoProduto>(`/api/v1/catalog/images/${id}/`, { is_primary: true }),
+  excluirFoto: (id: number) => del<void>(`/api/v1/catalog/images/${id}/`),
   createCategory: (name: string) => post<Category>('/api/v1/catalog/categories/', { name }),
 };
 

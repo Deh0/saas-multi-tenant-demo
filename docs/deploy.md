@@ -160,6 +160,16 @@ Recomendado: no firewall do Droplet, aceite a porta 80 **somente dos IPs do Clou
 (lista em https://www.cloudflare.com/ips/). Assim ninguém acessa o servidor direto pelo IP,
 pulando o Cloudflare e forjando o próprio endereço.
 
+## 5.3 Fotos dos produtos
+
+As fotos enviadas pelo painel ficam no volume `media_data` (não somem quando o sistema é
+atualizado) e são entregues direto pelo nginx, que só serve imagens de produto. O
+`scripts/backup.sh` copia as fotos junto com o banco (`fotos-AAAA-MM-DD.tar.gz`).
+
+Com muitas lojas, prefira o **Spaces** da Digital Ocean (armazenamento de arquivos com backup
+próprio): crie um Space, gere uma chave de acesso e preencha `MEDIA_BUCKET`, `MEDIA_ENDPOINT`,
+`MEDIA_ACCESS_KEY` e `MEDIA_SECRET_KEY` no `.env`. Cada loja continua com a própria pasta.
+
 ## 6. Atualizar o sistema
 
 Depois de novos commits no GitHub:

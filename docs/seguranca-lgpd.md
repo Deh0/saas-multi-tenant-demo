@@ -93,6 +93,19 @@ strict-origin-when-cross-origin`, `Permissions-Policy` sem câmera, microfone ou
 `server_tokens off`. Não há Content-Security-Policy rígida por enquanto, para não quebrar o formulário
 de cartão do Mercado Pago (que carrega scripts e iframes do domínio dele).
 
+## 7.1 Upload de imagens
+
+As fotos de produto passam por `apps/shared/core/uploads.py`:
+
+- o arquivo é **aberto com o Pillow**: se não for imagem de verdade (um executável ou HTML
+  renomeado para .jpg, um SVG com script), é recusado;
+- limite de 8 MB e de 40 milhões de pixels (contra "bombas de descompressão");
+- a imagem é **regravada em WebP**, o que descarta os metadados EXIF (fotos de celular podem
+  trazer a **localização GPS** de quem fotografou) e elimina arquivos "poliglotas";
+- nome aleatório (UUID) dentro da pasta da loja;
+- em produção, o nginx serve **só** `/media/<loja>/produtos/<uuid>.webp`; qualquer outro caminho
+  em `/media/` responde 404.
+
 ## 8. Dependências com falhas conhecidas
 
 Bibliotecas também têm falhas de segurança descobertas com o tempo. Uma vez por mês (e antes de cada

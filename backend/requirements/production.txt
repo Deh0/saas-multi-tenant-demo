@@ -3,3 +3,4 @@ gunicorn==23.0.0
 whitenoise==6.8.0
 django-storages==1.14.6
 sentry-sdk==2.13.0
+boto3==1.45.0  # Spaces/S3 para as fotos (só usado com MEDIA_BUCKET no .env)

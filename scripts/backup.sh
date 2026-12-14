@@ -31,7 +31,12 @@ fi
 mv "$ARQUIVO.parcial" "$ARQUIVO"
 chmod 600 "$ARQUIVO"
 
-# Apaga backups locais mais antigos que BACKUP_DIAS
-find "$BACKUP_DIR" -name 'saas-*.dump' -type f -mtime +"$BACKUP_DIAS" -delete
+# Fotos dos produtos (volume media_data). Se as fotos estiverem no Spaces, a pasta fica vazia.
+FOTOS="$BACKUP_DIR/fotos-$(date +%Y-%m-%d_%H%M).tar.gz"
+docker compose -f docker-compose.prod.yml exec -T backend tar czf - -C /app/media . > "$FOTOS"
+chmod 600 "$FOTOS"
 
-echo "[backup] OK: $ARQUIVO ($(du -h "$ARQUIVO" | cut -f1))"
+# Apaga backups locais mais antigos que BACKUP_DIAS
+find "$BACKUP_DIR" \( -name 'saas-*.dump' -o -name 'fotos-*.tar.gz' \) -type f -mtime +"$BACKUP_DIAS" -delete
+
+echo "[backup] OK: $ARQUIVO ($(du -h "$ARQUIVO" | cut -f1)) e $FOTOS ($(du -h "$FOTOS" | cut -f1))"

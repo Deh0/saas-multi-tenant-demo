@@ -13,6 +13,7 @@ import Devolucoes from './gestao/Devolucoes';
 import Emails from './gestao/Emails';
 import Compras from './gestao/Compras';
 import Financeiro from './gestao/Financeiro';
+import Fotos from './gestao/Fotos';
 import Funcionarios from './gestao/Funcionarios';
 import Pagamentos from './gestao/Pagamentos';
 import Producao from './gestao/Producao';
@@ -159,6 +160,7 @@ function AbaProdutos() {
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [novo, setNovo] = useState(PRODUTO_VAZIO);
   const [novaCategoria, setNovaCategoria] = useState('');
+  const [fotosDe, setFotosDe] = useState<Product | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -311,12 +313,24 @@ function AbaProdutos() {
               <td>
                 <button type="button" className="link" onClick={() => alternarStatus(p)}>
                   {p.status === 'active' ? 'Ativo (desativar)' : 'Inativo (ativar)'}
+                </button>{' '}
+                <button type="button" className="link" onClick={() => setFotosDe(p)}>
+                  Fotos
                 </button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {fotosDe && (
+        <Fotos
+          produto={fotosDe}
+          aoFechar={() => {
+            setFotosDe(null);
+            carregar();
+          }}
+        />
+      )}
     </div>
   );
 }
