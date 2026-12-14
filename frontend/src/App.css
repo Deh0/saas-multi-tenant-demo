@@ -214,3 +214,4 @@ fieldset.escolhas legend { font-size: 0.85rem; color: var(--cor-suave); }
 .conversa li.loja { background: #eef3f8; align-self: flex-end; }
 .conversa li.plataforma { background: #f3f3f3; border-left: 3px solid var(--cor-primaria); }
 .conversa p { margin: 0.25rem 0; white-space: pre-wrap; }
+.caixa-orcamento { background: #f7f9fc; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.6rem 0.9rem; margin-bottom: 0.8rem; }

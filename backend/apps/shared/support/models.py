@@ -25,6 +25,13 @@ class Chamado(models.Model):
         ("problema", _("Problema / erro")),
         ("financeiro", _("Financeiro / plano")),
         ("sugestao", _("Sugestão")),
+        ("orcamento", _("Orçamento de funcionalidade")),
+    ]
+    SITUACAO_ORCAMENTO = [
+        ("requested", _("Aguardando orçamento")),
+        ("quoted", _("Orçado")),
+        ("accepted", _("Aceito")),
+        ("declined", _("Recusado")),
     ]
 
     tenant = models.ForeignKey(
@@ -34,6 +41,10 @@ class Chamado(models.Model):
     subject = models.CharField(_("Assunto"), max_length=150)
     category = models.CharField(_("Categoria"), max_length=20, choices=CATEGORIAS, default="duvida")
     status = models.CharField(_("Status"), max_length=20, choices=STATUS, default="open", db_index=True)
+    # RF081: orçamento de funcionalidade nova (preenchido pela plataforma no admin)
+    quote_amount = models.DecimalField(_("Valor orçado (R$)"), max_digits=10, decimal_places=2, null=True, blank=True)
+    quote_days = models.PositiveIntegerField(_("Prazo estimado (dias)"), null=True, blank=True)
+    quote_status = models.CharField(_("Situação do orçamento"), max_length=20, choices=SITUACAO_ORCAMENTO, blank=True)
     opened_by_name = models.CharField(_("Aberto por"), max_length=255)
     opened_by_email = models.EmailField(_("E-mail de quem abriu"))
     created_at = models.DateTimeField(_("Aberto em"), auto_now_add=True)

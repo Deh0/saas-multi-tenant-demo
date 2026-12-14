@@ -45,6 +45,9 @@ class ChamadoSerializer(serializers.ModelSerializer):
             "opened_by_name",
             "created_at",
             "updated_at",
+            "quote_amount",
+            "quote_days",
+            "quote_status",
         ]
 
 
@@ -117,4 +120,23 @@ class EncerrarView(APIView):
         chamado = get_object_or_404(chamados_da_loja(request), pk=pk)
         chamado.status = "closed"
         chamado.save(update_fields=["status", "updated_at"])
+        return Response(ChamadoSerializer(chamado).data)
+
+
+class OrcamentoView(APIView):
+    """POST {accept: bool}: a loja aceita (vira conta a pagar) ou recusa o orçamento (RF081)."""
+
+    permission_classes = [IsTenantStaff]
+
+    def post(self, request, pk):
+        from apps.shared.core.permissions import eh_dono
+
+        if not eh_dono(request.user):
+            return Response({"detail": "Só o dono da loja aprova orçamentos."}, status=403)
+        chamado = get_object_or_404(chamados_da_loja(request), pk=pk)
+        aceitar = str(request.data.get("accept")).lower() in ("true", "1")
+        try:
+            services.decidir_orcamento(chamado, request.user, aceitar)
+        except services.ErroSuporte as erro:
+            return Response({"detail": str(erro)}, status=400)
         return Response(ChamadoSerializer(chamado).data)

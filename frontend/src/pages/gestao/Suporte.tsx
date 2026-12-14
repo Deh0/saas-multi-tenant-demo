@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 import Mensagem from '../../components/Mensagem';
-import { supportApi } from '../../services/api';
+import { formatarPreco, supportApi } from '../../services/api';
 import { Chamado } from '../../types';
 
 // Suporte com a plataforma (RF080): cada chamado ganha um protocolo e a conversa fica
@@ -104,6 +104,7 @@ export default function Suporte() {
                 <option value="problema">Problema / erro</option>
                 <option value="financeiro">Financeiro / plano</option>
                 <option value="sugestao">Sugestão</option>
+                <option value="orcamento">Orçamento de funcionalidade nova</option>
               </select>
             </label>
             <label className="largo">
@@ -121,6 +122,47 @@ export default function Suporte() {
               {aberto.protocol}: {aberto.subject}
             </h2>
             <p className="detalhe">{aberto.status_display}</p>
+            {aberto.category === 'orcamento' && (
+              <div className="caixa-orcamento">
+                {aberto.quote_status === 'requested' && <p>Aguardando o orçamento da plataforma.</p>}
+                {aberto.quote_amount && (
+                  <p>
+                    Orçamento: <strong>{formatarPreco(aberto.quote_amount)}</strong>
+                    {aberto.quote_days && ` · prazo estimado de ${aberto.quote_days} dias`}
+                  </p>
+                )}
+                {aberto.quote_status === 'quoted' && (
+                  <div className="acoes">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.confirm('Aceitar o orçamento? O valor entra como conta a pagar no Financeiro.') &&
+                        executar(async () => {
+                          await supportApi.decidirOrcamento(aberto.id, true);
+                          await abrirDetalhe(aberto.id);
+                        }, 'Orçamento aceito: a conta a pagar foi criada no Financeiro.')
+                      }
+                    >
+                      Aceitar orçamento
+                    </button>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() =>
+                        executar(async () => {
+                          await supportApi.decidirOrcamento(aberto.id, false);
+                          await abrirDetalhe(aberto.id);
+                        }, 'Orçamento recusado.')
+                      }
+                    >
+                      Recusar
+                    </button>
+                  </div>
+                )}
+                {aberto.quote_status === 'accepted' && <p className="detalhe">Aceito: está no Financeiro como conta a pagar.</p>}
+                {aberto.quote_status === 'declined' && <p className="detalhe">Recusado.</p>}
+              </div>
+            )}
             <ul className="conversa">
               {(aberto.mensagens ?? []).map((m, i) => (
                 <li key={i} className={m.author_kind === 'platform' ? 'plataforma' : 'loja'}>

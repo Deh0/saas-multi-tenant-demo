@@ -21,6 +21,29 @@ class ChamadoAdmin(admin.ModelAdmin):
     list_filter = ["status", "category", "tenant"]
     search_fields = ["protocol", "subject", "opened_by_email"]
     readonly_fields = ["protocol", "tenant", "opened_by_name", "opened_by_email", "created_at"]
+    fields = [
+        "protocol",
+        "tenant",
+        "subject",
+        "category",
+        "status",
+        "opened_by_name",
+        "opened_by_email",
+        "created_at",
+        "quote_amount",
+        "quote_days",
+        "quote_status",
+    ]
+
+    def save_model(self, request, obj, form, change):
+        # RF081: ao informar valor e prazo, o orçamento fica "orçado" e a loja é avisada
+        orcou = obj.category == "orcamento" and obj.quote_amount and obj.quote_status in ("", "requested")
+        if orcou:
+            obj.quote_status = "quoted"
+        super().save_model(request, obj, form, change)
+        if orcou:
+            avisar_loja_da_resposta(obj)
+
     inlines = [MensagemInline]
 
     def has_module_permission(self, request):

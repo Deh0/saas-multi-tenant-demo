@@ -320,6 +320,9 @@ export interface Chamado {
   opened_by_name: string;
   created_at: string;
   updated_at: string;
+  quote_amount: string | null;
+  quote_days: number | null;
+  quote_status: '' | 'requested' | 'quoted' | 'accepted' | 'declined';
   mensagens?: { author_kind: 'store' | 'platform'; author_name: string; text: string; created_at: string }[];
 }
 

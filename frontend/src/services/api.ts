@@ -441,6 +441,8 @@ export const supportApi = {
   abrir: (dados: { subject: string; category: string; text: string }) => post<Chamado>('/api/v1/support/', dados),
   responder: (id: number, text: string) => post<Chamado>(`/api/v1/support/${id}/reply/`, { text }),
   encerrar: (id: number) => post<Chamado>(`/api/v1/support/${id}/close/`),
+  // RF081: aceitar vira conta a pagar no financeiro da loja
+  decidirOrcamento: (id: number, accept: boolean) => post<Chamado>(`/api/v1/support/${id}/quote/`, { accept }),
 };
 
 export const nfeApi = {

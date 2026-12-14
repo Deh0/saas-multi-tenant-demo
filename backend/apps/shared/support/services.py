@@ -18,6 +18,7 @@ def abrir(tenant, user, assunto, categoria, texto):
         category=categoria,
         opened_by_name=user.get_full_name(),
         opened_by_email=user.email,
+        quote_status="requested" if categoria == "orcamento" else "",
     )
     MensagemChamado.objects.create(
         chamado=chamado, author_kind=MensagemChamado.LOJA, author_name=user.get_full_name(), text=texto
@@ -48,3 +49,37 @@ def avisar_loja_da_resposta(chamado):
             chamado.subject,
             link="/painel",
         )
+
+
+def decidir_orcamento(chamado, user, aceitar):
+    """RF081: a loja aceita (vira conta a pagar no financeiro DELA) ou recusa o orçamento.
+
+    Chamado a partir da requisição da loja: a conexão já está no schema da loja, então o
+    lançamento financeiro é criado lá (o chamado em si fica no schema público).
+    """
+    from django.utils import timezone
+
+    from apps.modules.finance import services as financeiro
+    from apps.modules.finance.models import DESPESA, Lancamento
+
+    if chamado.quote_status != "quoted":
+        raise ErroSuporte("Este chamado não tem um orçamento aguardando a sua decisão.")
+    chamado.quote_status = "accepted" if aceitar else "declined"
+    chamado.save(update_fields=["quote_status", "updated_at"])
+    texto = "Orçamento ACEITO. Podem seguir com o desenvolvimento." if aceitar else "Orçamento recusado."
+    MensagemChamado.objects.create(
+        chamado=chamado, author_kind=MensagemChamado.LOJA, author_name=user.get_full_name(), text=texto
+    )
+    if aceitar:
+        Lancamento.objects.get_or_create(
+            source=f"orcamento:{chamado.protocol}",
+            defaults={
+                "kind": DESPESA,
+                "category": financeiro.categoria("operacionais"),
+                "description": f"Bribatti Tech - {chamado.subject} ({chamado.protocol})",
+                "amount": chamado.quote_amount,
+                "due_date": timezone.localdate(),
+                "created_by": user,
+            },
+        )
+    return chamado
