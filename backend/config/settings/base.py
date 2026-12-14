@@ -30,6 +30,8 @@ SHARED_APPS = [
     'apps.shared.tenants',
     # No schema público, "users" guarda só os usuários da PLATAFORMA (admins do SaaS).
     'apps.shared.users',
+    # Lista de tokens JWT revogados (logout, troca de senha). Fica em todo schema que tem usuários.
+    'rest_framework_simplejwt.token_blacklist',
 ]
 
 TENANT_APPS = [
@@ -44,6 +46,7 @@ TENANT_APPS = [
     'apps.shared.users',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'drf_spectacular',
     'django_filters',
 
@@ -185,8 +188,13 @@ REST_FRAMEWORK = {
 
 # JWT (djangorestframework-simplejwt)
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),  # token curto, usado em cada requisição
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),  # token curto, usado em cada requisição (RNF048)
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),  # usado só para gerar um novo access token
+    # Rotação: cada renovação gera um refresh NOVO e revoga o antigo. Um refresh roubado
+    # para de funcionar assim que o dono legítimo renova o dele.
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
     # O token vai no cabeçalho "X-Access-Token: Bearer <token>", e não em "Authorization".
     # Motivo: no modo privado, o nginx usa o "Authorization" para a senha do site

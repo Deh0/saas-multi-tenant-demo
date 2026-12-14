@@ -72,7 +72,21 @@ export class ApiError extends Error {
   }
 }
 
-async function renovarToken(): Promise<boolean> {
+// O refresh é rotativo: cada renovação devolve um refresh NOVO e o servidor revoga o antigo.
+// Por isso, se várias requisições descobrirem ao mesmo tempo que o access venceu, todas
+// esperam UMA única renovação (senão a segunda usaria um refresh já revogado e deslogaria).
+let renovacaoEmAndamento: Promise<boolean> | null = null;
+
+function renovarToken(): Promise<boolean> {
+  if (!renovacaoEmAndamento) {
+    renovacaoEmAndamento = executarRenovacao().finally(() => {
+      renovacaoEmAndamento = null;
+    });
+  }
+  return renovacaoEmAndamento;
+}
+
+async function executarRenovacao(): Promise<boolean> {
   const refresh = tokens.refresh;
   if (!refresh) return false;
   const resposta = await fetch(`${API_URL}/api/v1/auth/token/refresh/`, {
@@ -85,7 +99,7 @@ async function renovarToken(): Promise<boolean> {
     return false;
   }
   const dados = await resposta.json();
-  tokens.save(dados.access);
+  tokens.save(dados.access, dados.refresh);
   return true;
 }
 
@@ -98,7 +112,7 @@ export async function request<T>(caminho: string, opcoes: RequestInit = {}, tent
 
   const resposta = await fetch(`${API_URL}${caminho}`, { ...opcoes, headers });
 
-  // O access token dura pouco (30 min). Se expirou, renovamos com o refresh e repetimos.
+  // O access token dura pouco (15 min). Se expirou, renovamos com o refresh e repetimos.
   if (resposta.status === 401 && tentarRenovar && tokens.refresh) {
     if (await renovarToken()) return request<T>(caminho, opcoes, false);
   }
@@ -146,6 +160,12 @@ export const authApi = {
   register: (dados: { email: string; password: string; name: string; surname: string; cpf: string }) =>
     post<User>('/api/v1/auth/register/', dados),
   me: () => request<User>('/api/v1/auth/me/'),
+  // Revoga o refresh no servidor; os tokens locais são apagados mesmo se a rede falhar.
+  async logout() {
+    const refresh = tokens.refresh;
+    tokens.clear();
+    if (refresh) await post('/api/v1/auth/logout/', { refresh }).catch(() => undefined);
+  },
 };
 
 export const catalogApi = {

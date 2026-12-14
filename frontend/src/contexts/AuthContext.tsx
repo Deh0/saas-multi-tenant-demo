@@ -35,8 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    tokens.clear();
     setUser(null);
+    void authApi.logout();
   }, []);
 
   return <AuthContext.Provider value={{ user, carregando, login, logout }}>{children}</AuthContext.Provider>;

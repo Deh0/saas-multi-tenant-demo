@@ -17,9 +17,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.utils import timezone
-from rest_framework import exceptions
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework import exceptions, permissions
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.shared.core.throttling import LimiteDeTaxa
 
@@ -84,3 +86,63 @@ class TenantTokenObtainPairView(TokenObtainPairView):
     serializer_class = TenantTokenObtainPairSerializer
     throttle_classes = [LimiteDeTaxa]
     throttle_scope = "login"
+
+
+# ------------------------------------------------------------------ renovação e logout
+
+
+def _refresh_da_loja(token_texto):
+    """Valida um refresh token e garante que ele é desta loja e de um usuário apto."""
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    try:
+        refresh = RefreshToken(token_texto)
+    except TokenError as erro:
+        raise exceptions.AuthenticationFailed("Sessão expirada. Entre novamente.") from erro
+    if refresh.get("schema") != connection.schema_name:
+        raise exceptions.AuthenticationFailed("Este token não pertence a esta loja.")
+    user = get_user_model().objects.filter(pk=refresh.get("user_id")).first()
+    if user is None or not user.is_active or user.is_locked:
+        raise exceptions.AuthenticationFailed("Sessão encerrada. Entre novamente.")
+    return refresh, user
+
+
+class TenantTokenRefreshSerializer(TokenRefreshSerializer):
+    def validate(self, attrs):
+        _refresh_da_loja(attrs["refresh"])
+        return super().validate(attrs)
+
+
+class TenantTokenRefreshView(TokenRefreshView):
+    """POST {"refresh"} -> {"access", "refresh"}: com rotação, o refresh antigo deixa de valer."""
+
+    serializer_class = TenantTokenRefreshSerializer
+
+
+class LogoutView(APIView):
+    """POST {"refresh"}: revoga a sessão no servidor (RF007), e não só no navegador."""
+
+    permission_classes = [permissions.AllowAny]  # funciona mesmo com o access token já vencido
+    authentication_classes = []
+
+    def post(self, request):
+        texto = request.data.get("refresh")
+        if not texto:
+            return Response({"detail": "Informe o refresh token."}, status=400)
+        try:
+            refresh, user = _refresh_da_loja(texto)
+        except exceptions.AuthenticationFailed as erro:
+            # Sem classes de autenticação o DRF transformaria isso em 403; respondemos 401 explicitamente.
+            return Response({"detail": erro.detail}, status=401)
+        refresh.blacklist()
+        registrar(request, AuditLog.LOGOUT, user=user)
+        return Response(status=204)
+
+
+def revogar_sessoes(user):
+    """Encerra todas as sessões do usuário (ex.: depois de trocar ou redefinir a senha)."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
