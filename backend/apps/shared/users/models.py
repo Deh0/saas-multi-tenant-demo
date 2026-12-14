@@ -313,6 +313,9 @@ class AuditLog(models.Model):
     EMAIL_CONFIRMADO = "email_confirmado"
     DOIS_FATORES_ATIVADO = "2fa_ativado"
     DOIS_FATORES_DESATIVADO = "2fa_desativado"
+    FINANCEIRO = "financeiro"
+    FUNCIONARIOS = "funcionarios"
+    COMPRAS = "compras"
 
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Usuário")

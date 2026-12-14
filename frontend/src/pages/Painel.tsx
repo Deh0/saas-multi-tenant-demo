@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { Estrelas } from '../components/Avaliacoes';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
+import Financeiro from './gestao/Financeiro';
 import {
   catalogApi,
   couponsApi,
@@ -22,7 +23,7 @@ import {
 } from '../services/api';
 import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -34,11 +35,17 @@ export default function Painel() {
   if (carregando) return <p>Carregando...</p>;
   if (!user?.is_tenant_staff) return <Navigate to="/" />;
 
+  // Abas do ERP aparecem só para quem tem o módulo liberado (dono: todos; funcionário: os do cargo)
+  const modulos = user.erp_modules ?? [];
+  const abasVisiveis = (
+    ['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'financeiro', 'loja', 'configuracoes'] as Aba[]
+  ).filter((a) => !MODULO_DA_ABA[a] || modulos.includes(MODULO_DA_ABA[a] as string));
+
   return (
     <section>
       <h1>Painel da loja</h1>
       <div className="abas" role="tablist">
-        {(['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'loja', 'configuracoes'] as Aba[]).map((a) => (
+        {abasVisiveis.map((a) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ROTULO_ABA[a]}
           </button>
@@ -49,6 +56,7 @@ export default function Painel() {
       {aba === 'estoque' && <AbaEstoque />}
       {aba === 'pedidos' && <AbaPedidos />}
       {aba === 'cupons' && <AbaCupons />}
+      {aba === 'financeiro' && <Financeiro />}
       {aba === 'avaliacoes' && <AbaAvaliacoes />}
       {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
@@ -56,12 +64,16 @@ export default function Painel() {
   );
 }
 
+// Abas que pertencem a um módulo do ERP (as demais são da equipe em geral)
+const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro' };
+
 const ROTULO_ABA: Record<Aba, string> = {
   resumo: 'Resumo',
   produtos: 'Produtos',
   estoque: 'Estoque',
   pedidos: 'Pedidos',
   cupons: 'Cupons',
+  financeiro: 'Financeiro',
   avaliacoes: 'Avaliações',
   loja: 'Dados da loja',
   configuracoes: 'Configurações',

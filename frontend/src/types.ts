@@ -19,6 +19,8 @@ export interface User {
   is_tenant_staff: boolean; // faz parte da equipe desta loja? (mostra o painel)
   email_verified: boolean;
   two_factor_enabled?: boolean;
+  erp_modules?: string[]; // módulos do ERP liberados (dono: todos)
+  is_owner?: boolean;
 }
 
 export interface CouponPreview {
@@ -56,6 +58,43 @@ export interface SalesSummary {
   aguardando_pagamento: number;
   mais_vendidos: { produto: string; quantidade: number; receita: string }[];
   estoque_baixo: { produto: string; disponivel: number; minimo: number }[];
+}
+
+export interface CategoriaFinanceira {
+  id: number;
+  name: string;
+  kind: 'income' | 'expense';
+  is_active: boolean;
+  system_key: string;
+}
+
+export interface Lancamento {
+  id: number;
+  kind: 'income' | 'expense';
+  category: number;
+  category_name: string;
+  description: string;
+  amount: string;
+  due_date: string;
+  paid_at: string | null;
+  status: 'paid' | 'open' | 'overdue';
+  source: string;
+  order: number | null;
+  notes: string;
+  created_by_name: string;
+}
+
+export interface FluxoDeCaixa {
+  inicio: string;
+  fim: string;
+  saldo_inicial: string;
+  entradas: string;
+  saidas: string;
+  saldo_final: string;
+  lucro_liquido: string;
+  por_categoria: { categoria: string; tipo: 'income' | 'expense'; total: string }[];
+  a_pagar_em_aberto: string;
+  a_receber_em_aberto: string;
 }
 
 export interface StoreInfo {

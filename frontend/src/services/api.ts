@@ -10,6 +10,9 @@ import {
   Address,
   Cart,
   Category,
+  CategoriaFinanceira,
+  FluxoDeCaixa,
+  Lancamento,
   CheckoutConfig,
   Coupon,
   CouponPreview,
@@ -236,6 +239,22 @@ export const reviewsApi = {
   moderacao: (status = 'pending') => request<StaffReview[]>(`/api/v1/reviews/moderation/${query({ status })}`),
   moderar: (id: number, status: 'approved' | 'rejected', store_reply = '') =>
     post<StaffReview>(`/api/v1/reviews/${id}/moderate/`, { status, store_reply }),
+};
+
+// ------------------------------------------------------------------ ERP: financeiro
+export const financeApi = {
+  categorias: () => request<CategoriaFinanceira[]>('/api/v1/finance/categories/'),
+  criarCategoria: (dados: Pick<CategoriaFinanceira, 'name' | 'kind'>) =>
+    post<CategoriaFinanceira>('/api/v1/finance/categories/', dados),
+  lancamentos: (params: { start?: string; end?: string; kind?: string; status?: string } = {}) =>
+    request<Paginated<Lancamento>>(`/api/v1/finance/entries/${query(params)}`),
+  criar: (dados: Partial<Lancamento>) => post<Lancamento>('/api/v1/finance/entries/', dados),
+  pagar: (id: number) => post<Lancamento>(`/api/v1/finance/entries/${id}/pay/`),
+  excluir: (id: number) => del<void>(`/api/v1/finance/entries/${id}/`),
+  fluxo: (start: string, end: string) => request<FluxoDeCaixa>(`/api/v1/finance/cashflow/${query({ start, end })}`),
+  proximas: () => request<Lancamento[]>('/api/v1/finance/upcoming/'),
+  exportar: (start: string, end: string) =>
+    baixarArquivo(`/api/v1/finance/export/${query({ start, end })}`, `financeiro-${start}-a-${end}.csv`),
 };
 
 export const couponsApi = {

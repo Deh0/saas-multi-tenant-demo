@@ -3,7 +3,7 @@ import re
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from apps.shared.core.permissions import is_tenant_staff
+from apps.shared.core.permissions import eh_dono, is_tenant_staff, modulos_do_usuario
 from apps.shared.users.lgpd import registrar_consentimentos
 from apps.shared.users.models import AuditLog
 
@@ -14,6 +14,9 @@ class UserSerializer(serializers.ModelSerializer):
     is_tenant_staff = serializers.SerializerMethodField()
     email_verified = serializers.SerializerMethodField()
     two_factor_enabled = serializers.SerializerMethodField()
+    # Módulos do ERP liberados (dono: todos; funcionário: os do cargo). O frontend usa para as abas.
+    erp_modules = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
@@ -28,8 +31,24 @@ class UserSerializer(serializers.ModelSerializer):
             "is_tenant_staff",
             "email_verified",
             "two_factor_enabled",
+            "erp_modules",
+            "is_owner",
         ]
-        read_only_fields = ["id", "is_staff", "is_tenant_staff", "email_verified", "two_factor_enabled"]
+        read_only_fields = [
+            "id",
+            "is_staff",
+            "is_tenant_staff",
+            "email_verified",
+            "two_factor_enabled",
+            "erp_modules",
+            "is_owner",
+        ]
+
+    def get_erp_modules(self, obj):
+        return modulos_do_usuario(obj)
+
+    def get_is_owner(self, obj):
+        return eh_dono(obj)
 
     def get_two_factor_enabled(self, obj):
         return obj.totp_enabled_at is not None

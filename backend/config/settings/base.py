@@ -59,6 +59,7 @@ TENANT_APPS = [
     'apps.modules.shipping',  # frete (Melhor Envio) e etiquetas
     'apps.modules.coupons',  # cupons de desconto
     'apps.modules.reviews',  # avaliações de produtos (com moderação)
+    'apps.modules.finance',  # ERP: financeiro (lançamentos, contas a pagar, fluxo de caixa)
 
     # Fora do MVP
     # 'apps.modules.crm',

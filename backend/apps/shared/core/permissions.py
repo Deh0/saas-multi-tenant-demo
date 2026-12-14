@@ -51,3 +51,61 @@ class IsTenantStaffOrReadOnly(IsTenantStaff):
         if request.method in permissions.SAFE_METHODS:
             return True
         return super().has_permission(request, view)
+
+
+# ------------------------------------------------------------------ módulos do ERP (RF035.1)
+# O dono da loja (UserMaster ativo) acessa todos os módulos. Um funcionário acessa só os
+# módulos liberados no CARGO dele (Role.permissions, ex.: ["financeiro", "compras"]).
+# Assim um contador externo pode ver o financeiro sem mexer em pedidos, e um vendedor
+# pode atender clientes sem ver o caixa da empresa.
+MODULOS_ERP = {
+    "financeiro": "Financeiro",
+    "compras": "Fornecedores e compras",
+    "clientes": "Clientes",
+    "funcionarios": "Funcionários",
+}
+
+
+def eh_dono(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    from apps.shared.users.models import UserMaster
+
+    return UserMaster.objects.filter(user=user, status="active").exists()
+
+
+def pode_acessar_modulo(user, modulo):
+    if eh_dono(user):
+        return True
+    if not user or not user.is_authenticated:
+        return False
+    from apps.shared.users.models import Employee
+
+    funcionario = (
+        Employee.objects.filter(user=user, status="active", user__is_active=True).select_related("role").first()
+    )
+    if funcionario is None or funcionario.role is None or funcionario.role.status != "active":
+        return False
+    return modulo in (funcionario.role.permissions or [])
+
+
+def modulos_do_usuario(user):
+    return [m for m in MODULOS_ERP if pode_acessar_modulo(user, m)]
+
+
+def ModuloERP(modulo):  # noqa: N802 - usado como classe: permission_classes = [ModuloERP("financeiro")]
+    """Permissão do DRF para um módulo do ERP."""
+
+    class _Permissao(permissions.BasePermission):
+        message = f"Seu cargo não tem acesso ao módulo {MODULOS_ERP[modulo]}."
+
+        def has_permission(self, request, view):
+            tenant = getattr(request, "tenant", None)
+            if tenant is not None and connection.schema_name != tenant.schema_name:
+                return False
+            return pode_acessar_modulo(request.user, modulo)
+
+    _Permissao.__name__ = f"ModuloERP_{modulo}"
+    return _Permissao

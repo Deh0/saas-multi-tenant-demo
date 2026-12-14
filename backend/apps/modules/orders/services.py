@@ -22,6 +22,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.modules.coupons import services as cupons
+from apps.modules.finance import services as financeiro
 from apps.modules.inventory import services as estoque
 from apps.modules.shipping import services as frete
 from apps.modules.shipping.models import Shipping
@@ -262,6 +263,7 @@ def marcar_como_pago(order, user=None):
         estoque.baixar_reserva(item.product_variant, item.quantity, user=user, referencia_id=order.id)
     order.status = PAGO
     order.save(update_fields=["status", "updated_at"])
+    financeiro.registrar_venda(order)  # a venda entra no caixa na mesma transação
     _registrar_historico(order, PAGO, user)
     return order
 
@@ -400,5 +402,6 @@ def cancelar_pedido_pago(order, user=None, devolver_ao_estoque=True):
     order.status = CANCELADO
     order.save(update_fields=["status", "updated_at"])
     cupons.liberar_uso(order)
+    financeiro.registrar_estorno(order)  # o valor devolvido sai do caixa
     _registrar_historico(order, CANCELADO, user)
     return order

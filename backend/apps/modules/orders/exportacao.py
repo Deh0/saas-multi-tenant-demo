@@ -1,20 +1,15 @@
 """Exportação dos pedidos em CSV (para o contador e a conciliação financeira).
 
-- Formato do Excel brasileiro: separador ";", vírgula decimal e UTF-8 com BOM
-  (sem o BOM, o Excel mostra os acentos errados).
-- Proteção contra "CSV injection": um texto digitado por terceiros (nome do cliente,
-  nome do produto) que comece com = + - @ seria executado como FÓRMULA ao abrir a planilha.
-  Esses valores ganham um apóstrofo na frente e viram texto comum.
+Formato do Excel brasileiro e proteção contra "CSV injection": veja apps/shared/core/csv.py.
 """
-
-import csv
-import io
 
 from django.utils import timezone
 
-from .models import Order
+from apps.shared.core.csv import celula_dinheiro as _dinheiro
+from apps.shared.core.csv import celula_texto as _texto
+from apps.shared.core.csv import planilha_csv
 
-PERIGOSOS = ("=", "+", "-", "@", "\t", "\r")
+from .models import Order
 
 COLUNAS = [
     "Pedido",
@@ -35,15 +30,6 @@ COLUNAS = [
 ]
 
 
-def _texto(valor):
-    texto = "" if valor is None else str(valor)
-    return "'" + texto if texto.startswith(PERIGOSOS) else texto
-
-
-def _dinheiro(valor):
-    return f"{valor:.2f}".replace(".", ",")
-
-
 def pedidos_em_csv(inicio=None, fim=None):
     """Retorna o conteúdo do CSV (str) com os pedidos criados entre as datas (inclusive)."""
     pedidos = (
@@ -56,16 +42,13 @@ def pedidos_em_csv(inicio=None, fim=None):
     if fim:
         pedidos = pedidos.filter(created_at__date__lte=fim)
 
-    saida = io.StringIO()
-    saida.write("﻿")  # BOM: o Excel reconhece o UTF-8
-    escritor = csv.writer(saida, delimiter=";")
-    escritor.writerow(COLUNAS)
+    linhas = []
     for p in pedidos:
         pagamentos = [pg for pg in p.payments.all() if pg.status == "approved"] or list(p.payments.all())
         nota = next((n for n in p.invoices.all() if n.status == "autorizado"), None)
         envio = next(iter(p.shippings.all()), None)
         itens = "; ".join(f"{i.quantity}x {i.product_name_snapshot}" for i in p.items.all())
-        escritor.writerow(
+        linhas.append(
             [
                 p.id,
                 timezone.localtime(p.created_at).strftime("%d/%m/%Y %H:%M"),
@@ -84,4 +67,4 @@ def pedidos_em_csv(inicio=None, fim=None):
                 _texto(envio.tracking_number) if envio and envio.tracking_number else "",
             ]
         )
-    return saida.getvalue()
+    return planilha_csv(COLUNAS, linhas)

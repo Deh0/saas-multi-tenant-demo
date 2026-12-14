@@ -82,6 +82,9 @@ input, select {
 .abas { display: flex; gap: 0.4rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--cor-borda); }
 .abas button { background: none; color: var(--cor-suave); border-radius: var(--raio) var(--raio) 0 0; }
 .abas button.ativa { color: var(--cor-primaria); border-bottom: 2px solid var(--cor-primaria); font-weight: 600; }
+/* Sem isto o hover genérico dos botões pinta a aba de azul e esconde o texto */
+.abas button:hover:not(:disabled) { background: var(--cor-fundo); color: var(--cor-primaria); }
+.abas { flex-wrap: wrap; }
 .paineis { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
 .caixa { display: flex; flex-direction: column; gap: 0.6rem; background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 1rem; }
 .caixa.linha { flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -157,3 +160,16 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .resposta-loja { font-size: 0.9rem; border-left: 3px solid var(--cor-borda); padding-left: 0.6rem; color: var(--cor-suave); }
 .avaliacoes label.resposta, .form-avaliacao label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; margin: 0.5rem 0; }
 .form-avaliacao { margin: 0.5rem 0 0.8rem; max-width: 420px; }
+
+/* ERP (gestão) */
+.barra-gestao { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.barra-gestao .periodo { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
+.formulario-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.7rem; background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.9rem 1rem; margin: 1rem 0; }
+.formulario-linha h2 { width: 100%; margin: 0; }
+.formulario-linha label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
+.formulario-linha label.largo { flex: 1 1 220px; }
+.formulario-linha label.opcao { flex-direction: row; align-items: center; gap: 0.4rem; }
+.alerta-contas { background: #fff8e6; border: 1px solid #f0d9a8; border-radius: var(--raio); padding: 0.7rem 1rem; }
+.alerta-contas ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.detalhe { font-size: 0.8rem; color: var(--cor-suave); }
+.tabela td button.link + button.link { margin-left: 0.8rem; }
