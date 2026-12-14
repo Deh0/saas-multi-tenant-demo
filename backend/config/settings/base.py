@@ -60,13 +60,13 @@ TENANT_APPS = [
     'apps.modules.coupons',  # cupons de desconto
     'apps.modules.reviews',  # avaliações de produtos (com moderação)
     'apps.modules.finance',  # ERP: financeiro (lançamentos, contas a pagar, fluxo de caixa)
+    'apps.modules.suppliers',  # ERP: fornecedores
+    'apps.modules.purchases',  # ERP: solicitações de compra (entram no estoque e no financeiro)
 
     # Fora do MVP
     # 'apps.modules.crm',
     # 'apps.modules.fidelity',
     # 'apps.modules.production',
-    # 'apps.modules.purchases',
-    # 'apps.modules.suppliers',
 ]
 INSTALLED_APPS = list(SHARED_APPS) + [
     app for app in TENANT_APPS if app not in SHARED_APPS

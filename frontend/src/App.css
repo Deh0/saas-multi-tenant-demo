@@ -173,3 +173,9 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .alerta-contas ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .detalhe { font-size: 0.8rem; color: var(--cor-suave); }
 .tabela td button.link + button.link { margin-left: 0.8rem; }
+.caixa-gestao { background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.8rem 1rem; margin: 1rem 0; }
+.caixa-gestao ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.duas-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; align-items: start; }
+.lista-simples { list-style: none; padding: 0 !important; }
+.detalhe-fornecedor { border-top: 1px solid var(--cor-borda); margin-top: 0.8rem; padding-top: 0.5rem; }
+.link-whats { display: inline-block; margin: 0 0.6rem; font-size: 0.85rem; }

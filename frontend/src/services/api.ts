@@ -11,6 +11,11 @@ import {
   Cart,
   Category,
   CategoriaFinanceira,
+  Compra,
+  Fornecedor,
+  FornecedorDetalhe,
+  StatusCompra,
+  SugestaoCompra,
   FluxoDeCaixa,
   Lancamento,
   CheckoutConfig,
@@ -255,6 +260,22 @@ export const financeApi = {
   proximas: () => request<Lancamento[]>('/api/v1/finance/upcoming/'),
   exportar: (start: string, end: string) =>
     baixarArquivo(`/api/v1/finance/export/${query({ start, end })}`, `financeiro-${start}-a-${end}.csv`),
+};
+
+// ------------------------------------------------------------------ ERP: fornecedores e compras
+export const purchasesApi = {
+  fornecedores: () => request<Paginated<Fornecedor>>('/api/v1/purchases/suppliers/'),
+  fornecedor: (id: number) => request<FornecedorDetalhe>(`/api/v1/purchases/suppliers/${id}/`),
+  criarFornecedor: (dados: Partial<Fornecedor>) => post<Fornecedor>('/api/v1/purchases/suppliers/', dados),
+  vincularProduto: (id: number, dados: { product: number; unit_cost?: string; is_primary?: boolean }) =>
+    post<Fornecedor>(`/api/v1/purchases/suppliers/${id}/products/`, dados),
+  compras: () => request<Paginated<Compra>>('/api/v1/purchases/orders/'),
+  solicitar: (dados: { supplier: number; items: { variant: number; quantity: number; unit_cost?: string }[]; notes?: string }) =>
+    post<Compra>('/api/v1/purchases/orders/', dados),
+  avancar: (id: number, status: StatusCompra, received?: Record<string, number>) =>
+    post<Compra>(`/api/v1/purchases/orders/${id}/advance/`, { status, received }),
+  alertas: () => request<Compra[]>('/api/v1/purchases/alerts/'),
+  sugestoes: () => request<SugestaoCompra[]>('/api/v1/purchases/suggestions/'),
 };
 
 export const couponsApi = {

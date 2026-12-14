@@ -97,6 +97,57 @@ export interface FluxoDeCaixa {
   a_receber_em_aberto: string;
 }
 
+export interface Fornecedor {
+  id: number;
+  name: string;
+  document: string;
+  whatsapp: string;
+  email: string;
+  address: string;
+  declared_lead_time_days: number | null;
+  notes: string;
+  is_active: boolean;
+  products: { id: number; product: number; product_name: string; unit_cost: string | null; is_primary: boolean }[];
+}
+
+export interface FornecedorDetalhe extends Fornecedor {
+  prazo_medio_solicitacao_dias: number | null;
+  prazo_medio_entrega_dias: number | null;
+  compras_finalizadas: number;
+  historico: Compra[];
+}
+
+export type StatusCompra = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'finished' | 'canceled';
+
+export interface Compra {
+  id: number;
+  supplier: number;
+  supplier_name: string;
+  status: StatusCompra;
+  status_display: string;
+  notes: string;
+  items: {
+    id: number;
+    product_variant: number;
+    product_name: string;
+    variant_name: string;
+    quantity: number;
+    unit_cost: string | null;
+    received_quantity: number | null;
+  }[];
+  requested_by_name: string;
+  requested_at: string;
+  whatsapp_url: string | null;
+}
+
+export interface SugestaoCompra {
+  variant: number;
+  produto: string;
+  disponivel: number;
+  minimo: number;
+  fornecedores: { id: number; nome: string; custo: string | null; principal: boolean }[];
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;

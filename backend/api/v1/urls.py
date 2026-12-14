@@ -23,4 +23,5 @@ urlpatterns = [
     path("reviews/", include("api.v1.reviews.urls")),
     # ERP (sistema de gestão)
     path("finance/", include("api.v1.finance.urls")),
+    path("purchases/", include("api.v1.purchases.urls")),
 ]
