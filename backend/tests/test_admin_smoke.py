@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.db import connection, models, transaction
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django_tenants.test.cases import FastTenantTestCase
 
@@ -78,9 +78,14 @@ class AdminSmokeTest(FastTenantTestCase):
         client = Client(HTTP_HOST=self.get_test_tenant_domain())
         client.force_login(user)
 
-        for model in admin.site._registry:
+        requisicao = RequestFactory().get("/")
+        requisicao.user = user
+        for model, model_admin in admin.site._registry.items():
             opts = model._meta
             for view in ("changelist", "add"):
+                # Admins somente leitura (ex.: a trilha de auditoria) não têm página de adicionar
+                if view == "add" and not model_admin.has_add_permission(requisicao):
+                    continue
                 url_name = f"admin:{opts.app_label}_{opts.model_name}_{view}"
                 with self.subTest(url=url_name):
                     # Savepoint: se uma página falhar, as próximas não são contaminadas
