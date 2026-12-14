@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import responses
+from django.core import mail
 
 from apps.modules.orders import services as pedidos
 from apps.modules.orders.models import Order
@@ -114,3 +115,40 @@ class EtiquetaTests(IntegracoesTestCase):
 
     def test_cliente_nao_gera_etiqueta(self):
         self.assertEqual(self.api.post(self.url).status_code, 403)
+
+
+class RastreioTests(IntegracoesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.pedido = Order.objects.get(pk=self.comprar()["id"])
+        pedidos.marcar_como_pago(self.pedido)
+        Shipping.objects.filter(order=self.pedido).update(external_id="etq-123")
+        self.url = f"/api/v1/shipping/orders/{self.pedido.id}/tracking/"
+
+    def rastrear(self, status, codigo="BR123456789BR"):
+        self.mock.replace(
+            responses.POST, f"{ME}/shipment/tracking", json={"etq-123": {"tracking": codigo, "status": status}}
+        )
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.cliente_api(self.dono).post(self.url)
+
+    def test_postagem_envia_o_codigo_e_marca_como_enviado(self):
+        self.mock.add(responses.POST, f"{ME}/shipment/tracking", json={})
+        resposta = self.rastrear("posted")
+
+        self.assertEqual(resposta.status_code, 200, resposta.data)
+        self.pedido.refresh_from_db()
+        self.assertEqual(self.pedido.status, "shipped")
+        assuntos = [m.subject for m in mail.outbox]
+        self.assertTrue(any("rastreio" in a for a in assuntos), assuntos)
+        self.assertTrue(any("BR123456789BR" in m.body for m in mail.outbox))
+
+    def test_entrega_conclui_o_pedido_e_codigo_repetido_nao_reenvia(self):
+        self.mock.add(responses.POST, f"{ME}/shipment/tracking", json={})
+        self.rastrear("posted")
+        self.rastrear("delivered")
+
+        self.pedido.refresh_from_db()
+        self.assertEqual(self.pedido.status, "delivered")
+        self.assertFalse(any("rastreio" in m.subject for m in mail.outbox))  # o código já tinha sido enviado

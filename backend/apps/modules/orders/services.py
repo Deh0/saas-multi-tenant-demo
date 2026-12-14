@@ -21,11 +21,21 @@ from apps.modules.inventory import services as estoque
 from apps.modules.shipping import services as frete
 from apps.modules.shipping.models import Shipping
 
+from . import notificacoes
 from .models import Cart, CartItem, Order, OrderHistory, OrderItem
 
 AGUARDANDO_PAGAMENTO = "awaiting_payment"
 PAGO = "payment_confirmed"
 CANCELADO = "canceled"
+
+# Caminho do pedido depois do pagamento. A equipe da loja avança o status pelo painel;
+# "pronto para envio" permite ir direto para "entregue" (retirada na loja).
+TRANSICOES_DA_EQUIPE = {
+    PAGO: {"in_production", "ready_to_ship", "shipped"},
+    "in_production": {"ready_to_ship", "shipped"},
+    "ready_to_ship": {"shipped", "delivered"},
+    "shipped": {"delivered"},
+}
 
 
 class RegraDeNegocio(Exception):
@@ -90,6 +100,7 @@ def total_do_carrinho(cart):
 
 def _registrar_historico(order, status, user=None):
     OrderHistory.objects.create(order=order, status=status, changed_by=user)
+    notificacoes.status_alterado(order, status)  # e-mail para o cliente (após o commit)
 
 
 def _descricao_variacao(variante):
@@ -230,4 +241,18 @@ def marcar_como_pago(order, user=None):
     order.status = PAGO
     order.save(update_fields=["status", "updated_at"])
     _registrar_historico(order, PAGO, user)
+    return order
+
+
+@transaction.atomic
+def avancar_status(order, novo_status, user=None):
+    """A equipe da loja move o pedido pago pelas etapas até a entrega."""
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    permitidos = TRANSICOES_DA_EQUIPE.get(order.status, set())
+    if novo_status not in permitidos:
+        atual = order.get_status_display()
+        raise RegraDeNegocio(f'Não é possível mudar um pedido "{atual}" para este status.')
+    order.status = novo_status
+    order.save(update_fields=["status", "updated_at"])
+    _registrar_historico(order, novo_status, user)
     return order

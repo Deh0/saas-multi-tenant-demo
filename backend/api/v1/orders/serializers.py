@@ -23,8 +23,16 @@ class CartItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = CartItem
         fields = [
-            "id", "variant", "product", "product_name", "product_slug",
-            "color", "size", "quantity", "unit_price", "subtotal",
+            "id",
+            "variant",
+            "product",
+            "product_name",
+            "product_slug",
+            "color",
+            "size",
+            "quantity",
+            "unit_price",
+            "subtotal",
         ]
         read_only_fields = fields
 
@@ -67,8 +75,13 @@ class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
         fields = [
-            "id", "product_variant", "product_name_snapshot", "variant_snapshot",
-            "quantity", "unit_price", "subtotal",
+            "id",
+            "product_variant",
+            "product_name_snapshot",
+            "variant_snapshot",
+            "quantity",
+            "unit_price",
+            "subtotal",
         ]
 
 

@@ -124,6 +124,15 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             return erro(str(e))
         return Response(OrderSerializer(order).data)
 
+    @action(detail=True, methods=["post"], url_path="status", permission_classes=[IsTenantStaff])
+    def change_status(self, request, pk=None):
+        """POST {"status": "in_production|ready_to_ship|shipped|delivered"} (só a equipe)."""
+        try:
+            order = services.avancar_status(self.get_object(), request.data.get("status"), user=request.user)
+        except services.RegraDeNegocio as e:
+            return erro(str(e))
+        return Response(OrderSerializer(order).data)
+
     @action(detail=True, methods=["post"], url_path="mark-paid", permission_classes=[IsTenantStaff])
     def mark_paid(self, request, pk=None):
         try:

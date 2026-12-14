@@ -9,14 +9,16 @@ import {
   inventoryApi,
   nfeApi,
   ordersApi,
+  PROXIMOS_STATUS,
   settingsApi,
   shippingApi,
+  storeApi,
   STATUS_NFE,
   STATUS_PEDIDO,
 } from '../services/api';
 import { Category, Order, Product, Stock, StoreSettings } from '../types';
 
-type Aba = 'produtos' | 'estoque' | 'pedidos' | 'configuracoes';
+type Aba = 'produtos' | 'estoque' | 'pedidos' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -32,7 +34,7 @@ export default function Painel() {
     <section>
       <h1>Painel da loja</h1>
       <div className="abas" role="tablist">
-        {(['produtos', 'estoque', 'pedidos', 'configuracoes'] as Aba[]).map((a) => (
+        {(['produtos', 'estoque', 'pedidos', 'loja', 'configuracoes'] as Aba[]).map((a) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ROTULO_ABA[a]}
           </button>
@@ -41,6 +43,7 @@ export default function Painel() {
       {aba === 'produtos' && <AbaProdutos />}
       {aba === 'estoque' && <AbaEstoque />}
       {aba === 'pedidos' && <AbaPedidos />}
+      {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
     </section>
   );
@@ -50,6 +53,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   produtos: 'Produtos',
   estoque: 'Estoque',
   pedidos: 'Pedidos',
+  loja: 'Dados da loja',
   configuracoes: 'Configurações',
 };
 
@@ -489,6 +493,25 @@ function AbaPedidos() {
                       </button>
                     </div>
                   )}
+                  {PROXIMOS_STATUS[p.status] && (
+                    <div className="acoes">
+                      {PROXIMOS_STATUS[p.status].map((proximo) => (
+                        <button
+                          key={proximo.status}
+                          type="button"
+                          className="secundario"
+                          onClick={() =>
+                            executar(
+                              () => ordersApi.changeStatus(p.id, proximo.status),
+                              `Pedido marcado como "${proximo.rotulo}". O cliente foi avisado por e-mail.`,
+                            )
+                          }
+                        >
+                          {proximo.rotulo}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </td>
               </tr>
             );
@@ -641,5 +664,86 @@ function AbaConfiguracoes() {
         </form>
       ))}
     </div>
+  );
+}
+
+// Nome, logo e contatos exibidos no site (cabeçalho, rodapé, termos e e-mails).
+// Razão social e CNPJ vêm do contrato com a plataforma e não mudam por aqui.
+function AbaLoja() {
+  const [dados, setDados] = useState({ trade_name: '', email: '', phone_number: '', logo_url: '', description: '' });
+  const [fixos, setFixos] = useState({ corporate_name: '', cnpj: '' });
+  const [erro, setErro] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState<string | null>(null);
+
+  useEffect(() => {
+    storeApi
+      .get()
+      .then((loja) => {
+        setFixos({ corporate_name: loja.corporate_name, cnpj: loja.cnpj ?? '' });
+        setDados({
+          trade_name: loja.trade_name ?? '',
+          email: loja.email,
+          phone_number: loja.phone_number ?? '',
+          logo_url: loja.logo_url ?? '',
+          description: loja.description ?? '',
+        });
+      })
+      .catch((e) => setErro((e as Error).message));
+  }, []);
+
+  const campo = (nome: keyof typeof dados) => ({
+    value: dados[nome],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setDados({ ...dados, [nome]: e.target.value }),
+  });
+
+  const salvar = async (evento: FormEvent) => {
+    evento.preventDefault();
+    setErro(null);
+    setSucesso(null);
+    try {
+      await storeApi.update({
+        ...dados,
+        trade_name: dados.trade_name || null,
+        phone_number: dados.phone_number || null,
+        logo_url: dados.logo_url || null,
+        description: dados.description || null,
+      });
+      setSucesso('Dados salvos. Recarregue a página para ver o novo nome e logo no cabeçalho.');
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <form className="formulario" onSubmit={salvar}>
+      <p>
+        <strong>{fixos.corporate_name}</strong>
+        {fixos.cnpj && ` · CNPJ ${fixos.cnpj}`}
+      </p>
+      <label>
+        Nome fantasia (aparece no site e nos e-mails)
+        <input {...campo('trade_name')} />
+      </label>
+      <label>
+        E-mail de atendimento
+        <input type="email" required {...campo('email')} />
+      </label>
+      <label>
+        Telefone / WhatsApp
+        <input type="tel" {...campo('phone_number')} />
+      </label>
+      <label>
+        Endereço (URL) do logo
+        <input type="url" placeholder="https://..." {...campo('logo_url')} />
+      </label>
+      <label>
+        Descrição da loja
+        <textarea rows={3} {...campo('description')} />
+      </label>
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={sucesso} />
+      <button type="submit">Salvar</button>
+    </form>
   );
 }

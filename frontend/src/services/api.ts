@@ -272,6 +272,26 @@ export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
   cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
   markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+  // Equipe da loja: avança o pedido pago (em produção -> pronto -> enviado -> entregue)
+  changeStatus: (id: number, status: string) => post<Order>(`/api/v1/orders/${id}/status/`, { status }),
+};
+
+// Próximas etapas permitidas para cada status (igual a TRANSICOES_DA_EQUIPE no backend)
+export const PROXIMOS_STATUS: Record<string, { status: string; rotulo: string }[]> = {
+  payment_confirmed: [
+    { status: 'in_production', rotulo: 'Em produção' },
+    { status: 'ready_to_ship', rotulo: 'Pronto para envio' },
+    { status: 'shipped', rotulo: 'Enviado' },
+  ],
+  in_production: [
+    { status: 'ready_to_ship', rotulo: 'Pronto para envio' },
+    { status: 'shipped', rotulo: 'Enviado' },
+  ],
+  ready_to_ship: [
+    { status: 'shipped', rotulo: 'Enviado' },
+    { status: 'delivered', rotulo: 'Entregue (retirada)' },
+  ],
+  shipped: [{ status: 'delivered', rotulo: 'Entregue' }],
 };
 
 // ------------------------------------------------------------------ formatação

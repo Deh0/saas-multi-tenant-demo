@@ -230,7 +230,29 @@ def atualizar_rastreio(tenant, order):
     except ErroIntegracao as erro:
         raise ErroFrete(str(erro)) from erro
     dados = resposta.get(shipping.external_id) or {}
+    codigo_anterior = shipping.tracking_number
     shipping.tracking_number = dados.get("tracking") or shipping.tracking_number
     shipping.delivery_status = dados.get("status") or shipping.delivery_status
     shipping.save()
+    _sincronizar_pedido(order, shipping, codigo_anterior)
     return shipping
+
+
+# Status do Melhor Envio que movem o pedido automaticamente
+STATUS_DO_PEDIDO_POR_ENVIO = {"posted": "shipped", "delivered": "delivered"}
+
+
+def _sincronizar_pedido(order, shipping, codigo_anterior):
+    """Avisa o cliente do código de rastreio e acompanha postagem/entrega no pedido."""
+    from apps.modules.orders import notificacoes
+    from apps.modules.orders import services as pedidos  # import aqui: pedidos já importa este módulo
+
+    if shipping.tracking_number and shipping.tracking_number != codigo_anterior:
+        notificacoes.codigo_de_rastreio(order, shipping.tracking_number)
+
+    alvo = STATUS_DO_PEDIDO_POR_ENVIO.get(shipping.delivery_status)
+    caminho = ["shipped", "delivered"] if alvo == "delivered" else [alvo] if alvo else []
+    for status in caminho:
+        order.refresh_from_db()
+        if status in pedidos.TRANSICOES_DA_EQUIPE.get(order.status, set()):
+            pedidos.avancar_status(order, status)
