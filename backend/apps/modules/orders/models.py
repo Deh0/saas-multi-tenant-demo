@@ -156,6 +156,11 @@ class OrderItem(models.Model):
     )
     # Snapshots: não mudam se o produto for editado depois.
     unit_price = models.DecimalField(_("Preço Unitário"), max_digits=10, decimal_places=2)
+    # Campanha que deu o preço deste item (para o desempenho da campanha, RF072.2)
+    campaign = models.ForeignKey(
+        "campaigns.Campanha", on_delete=models.SET_NULL, null=True, blank=True, related_name="itens_vendidos",
+        verbose_name=_("Campanha"),
+    )
     discount_value = models.DecimalField(_("Valor do Desconto"), max_digits=10, decimal_places=2, default=0)
     product_name_snapshot = models.CharField(_("Nome do Produto (Snapshot)"), max_length=255)
     variant_snapshot = models.CharField(

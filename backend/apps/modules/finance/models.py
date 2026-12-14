@@ -6,6 +6,8 @@ Um único model de lançamento (`Lancamento`) cobre entradas, saídas e contas a
 Assim "pagar uma conta" é só preencher a data de pagamento, e o histórico fica no mesmo lugar.
 """
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -40,7 +42,9 @@ class Lancamento(models.Model):
         CategoriaFinanceira, on_delete=models.PROTECT, related_name="lancamentos", verbose_name=_("Categoria")
     )
     description = models.CharField(_("Descrição"), max_length=255)
-    amount = models.DecimalField(_("Valor"), max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
+    amount = models.DecimalField(
+        _("Valor"), max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
     due_date = models.DateField(_("Vencimento"), default=timezone.localdate)
     paid_at = models.DateField(_("Pago em"), null=True, blank=True)
     # Origem automática (venda, estorno, compra de fornecedor): evita lançar duas vezes
@@ -90,7 +94,9 @@ class MetaDeVendas(models.Model):
     """Meta de faturamento do mês (RF045). `month` é sempre o dia 1º do mês."""
 
     month = models.DateField(_("Mês"), unique=True)
-    amount = models.DecimalField(_("Meta (R$)"), max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
+    amount = models.DecimalField(
+        _("Meta (R$)"), max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
 
     class Meta:
         verbose_name = _("Meta de vendas")

@@ -28,6 +28,7 @@ poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
 | Resumo | RF041–RF045, RF047, RF058 | Vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
 | Financeiro | RF066–RF067 | Lançamentos de entrada e saída com categorias, contas a pagar, fluxo de caixa (saldo inicial, entradas, saídas, saldo final), lucro líquido, relatório CSV e meta de vendas. **Vendas pagas entram sozinhas e reembolsos saem sozinhos** | `apps/modules/finance` |
 | Compras | RF068 | Fornecedores, produtos vinculados, solicitação pelo WhatsApp com mensagem pronta, etapas (aguardando → confirmado → em trânsito → entregue → finalizado), entrada no estoque e conta a pagar ao finalizar, prazo médio real, alertas e sugestões de compra | `apps/modules/suppliers`, `apps/modules/purchases` |
+| Campanhas | RF072, RF072.1, RF072.2 | Desconto automático (sem código) em produtos ou coleções, por período, em % ou valor fixo por unidade; vale o maior desconto. O preço com campanha é o `final_price` da variação, então vitrine ("de/por"), carrinho, checkout e balcão usam o mesmo valor. Desempenho: pedidos, unidades, receita e mais vendidos | `apps/modules/campaigns` |
 | Produção | RF069–RF071 | Tempo médio por produto (sugere o prazo), ordens com responsável, etapas em sequência (corte, costura...) e matéria-prima por peça. Concluir confirma a quantidade: **a peça entra e a matéria-prima sai do estoque** (tudo ou nada). "Atrasado" é calculado; atrasos aparecem no Resumo e viram notificação diária | `apps/modules/production` |
 | Clientes | RF064 | Busca, indicadores (total, novos, recorrentes), perfil em seções, regra de recorrente configurável, cupom exclusivo para um cliente | `apps/modules/crm` |
 | Funcionários | RF033, RF082–RF086 | Cadastro com senha provisória, primeiro acesso obrigatório, cargos com módulos, desativar/reativar, nova senha, atividades (auditoria) | `apps/shared/users/funcionarios.py` |
@@ -75,7 +76,7 @@ mesmo aviso no mesmo dia, e apaga notificações lidas há mais de 90 dias.
 
 Ficaram para próximas versões, em ordem sugerida de valor:
 
-- **Campanhas** (RF048, RF072) e **desempenho de cupons** (RF073.3).
+- **Campanhas dentro do estoque** (RF048), cupom exclusivo vinculado à campanha e **desempenho de cupons** (RF073.3).
 - **Gestão de pagamentos** (RF074.1–RF074.6): busca, tentativas, conciliação com o Mercado Pago.
 - **Notas fiscais** como página própria (RF076.3–RF076.5): hoje ficam na aba Pedidos.
 - **Suporte com protocolo** (RF080), **orçamentos** (RF081), **templates de e-mail** (RF087).

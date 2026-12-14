@@ -110,6 +110,7 @@ def vender(vendedor, itens, forma_de_pagamento, cliente=None, desconto=Decimal("
             product_variant=variacao,
             quantity=quantidade,
             unit_price=preco,
+            campaign_id=(variacao.campaign or {}).get("id"),
             discount_value=Decimal("0.00"),
             product_name_snapshot=variacao.product.name,
             variant_snapshot=pedidos._descricao_variacao(variacao),

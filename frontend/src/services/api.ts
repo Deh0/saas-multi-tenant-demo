@@ -10,6 +10,7 @@ import {
   Address,
   Cart,
   Category,
+  Campanha,
   Cargo,
   Devolucao,
   CategoriaFinanceira,
@@ -351,6 +352,15 @@ export const productionApi = {
   tempos: () => request<{ product: number; product_name: string; days: number }[]>('/api/v1/production/times/'),
   definirTempo: (product: number, days: number) =>
     request<unknown>('/api/v1/production/times/', { method: 'PUT', body: JSON.stringify({ product, days }) }),
+};
+
+// ------------------------------------------------------------------ ERP: campanhas (desconto automático)
+export const campaignsApi = {
+  listar: () => request<Paginated<Campanha>>('/api/v1/campaigns/'),
+  detalhe: (id: number) => request<Campanha>(`/api/v1/campaigns/${id}/`),
+  criar: (dados: Partial<Campanha>) => post<Campanha>('/api/v1/campaigns/', dados),
+  alterar: (id: number, dados: Partial<Campanha>) => patch<Campanha>(`/api/v1/campaigns/${id}/`, dados),
+  colecoes: () => request<Paginated<{ id: number; name: string }>>('/api/v1/catalog/collections/'),
 };
 
 export const couponsApi = {

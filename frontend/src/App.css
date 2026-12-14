@@ -204,3 +204,8 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .notificacoes p { margin: 0.2rem 0; }
 .balcao input.quantidade { width: 4.5rem; }
 .total-balcao { font-size: 1.3rem; margin: 0.8rem 0; }
+.preco-promocao { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.preco-promocao s { color: var(--cor-suave); font-size: 0.9rem; }
+.preco-promocao .selo { margin-left: 0; }
+fieldset.escolhas { border: 1px solid var(--cor-borda); border-radius: var(--raio); flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; max-height: 10rem; overflow: auto; }
+fieldset.escolhas legend { font-size: 0.85rem; color: var(--cor-suave); }

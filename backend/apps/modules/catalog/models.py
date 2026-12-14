@@ -105,8 +105,23 @@ class ProductVariant(models.Model):
         ]
 
     @property
-    def final_price(self):
+    def base_price(self):
+        """Preço sem campanha: preço do produto + ajuste da variação."""
         return self.product.price + self.price_adjustment
+
+    @property
+    def campaign(self):
+        """Campanha ativa que dá o maior desconto para este produto (ou None). RF072."""
+        from apps.modules.campaigns.services import melhor_campanha
+
+        return melhor_campanha(self.product, self.base_price)[0]
+
+    @property
+    def final_price(self):
+        """Preço de venda: o base menos o desconto da melhor campanha ativa (se houver)."""
+        from apps.modules.campaigns.services import melhor_campanha
+
+        return self.base_price - melhor_campanha(self.product, self.base_price)[1]
 
     def __str__(self):
         return f"{self.product.name} - {self.color} - {self.size}"

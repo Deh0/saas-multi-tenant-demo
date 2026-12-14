@@ -95,7 +95,20 @@ export default function Vitrine() {
                 {produto.category_name && <span className="etiqueta">{produto.category_name}</span>}
                 {produto.short_description && <p>{produto.short_description}</p>}
                 <NotaMedia media={produto.rating_average ?? null} total={produto.rating_count ?? 0} />
-                <strong className="preco">{formatarPreco(produto.price)}</strong>
+                {(() => {
+                  // Campanha ativa (RF072): o servidor já manda o preço com desconto na variação
+                  const v = produto.variants[0];
+                  const promocao = v && v.base_price && Number(v.final_price) < Number(v.base_price);
+                  return promocao ? (
+                    <div className="preco-promocao">
+                      <span className="selo">{v.campaign_name}</span>
+                      <s>{formatarPreco(v.base_price as string)}</s>
+                      <strong className="preco">{formatarPreco(v.final_price)}</strong>
+                    </div>
+                  ) : (
+                    <strong className="preco">{formatarPreco(v ? v.final_price : produto.price)}</strong>
+                  );
+                })()}
                 <button type="button" disabled={esgotado} onClick={() => adicionar(produto)}>
                   {esgotado ? 'Esgotado' : 'Adicionar ao carrinho'}
                 </button>

@@ -218,6 +218,7 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None, cupom
             product_variant=variante,
             quantity=item.quantity,
             unit_price=item.unit_price,
+            campaign_id=(variante.campaign or {}).get("id"),  # para o desempenho da campanha
             discount_value=Decimal("0.00"),
             # "snapshot": guarda nome e variação como estavam na compra, mesmo que o produto mude depois
             product_name_snapshot=variante.product.name,

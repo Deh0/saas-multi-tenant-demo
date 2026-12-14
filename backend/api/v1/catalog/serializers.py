@@ -56,11 +56,17 @@ class VariantSummarySerializer(serializers.ModelSerializer):
     """Variação resumida, embutida no produto (a vitrine escolhe qual vai ao carrinho)."""
 
     final_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    # Preço sem campanha e nome da campanha: a vitrine mostra "de R$ X por R$ Y" (RF072)
+    base_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    campaign_name = serializers.SerializerMethodField()
     available_stock = serializers.SerializerMethodField()
 
     class Meta:
         model = ProductVariant
-        fields = ["id", "sku", "color", "size", "final_price", "available_stock"]
+        fields = ["id", "sku", "color", "size", "final_price", "base_price", "campaign_name", "available_stock"]
+
+    def get_campaign_name(self, obj):
+        return (obj.campaign or {}).get("nome")
 
     def get_available_stock(self, obj):
         # Usa o estoque já carregado pelo select_related/prefetch (sem query extra).

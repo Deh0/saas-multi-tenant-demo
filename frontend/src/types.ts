@@ -265,6 +265,21 @@ export interface OrdemProducao {
   materiais: { produto: string; por_unidade: number }[];
 }
 
+export interface Campanha {
+  id: number;
+  name: string;
+  description: string;
+  discount_type: 'percentage' | 'fixed';
+  discount_value: string;
+  start_at: string;
+  end_at: string;
+  is_active: boolean;
+  products: number[];
+  collections: number[];
+  vigente: boolean;
+  desempenho?: { pedidos: number; receita: string; unidades: number; mais_vendidos: { produto: string; quantidade: number }[] };
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;
@@ -336,6 +351,8 @@ export interface ProductVariant {
   color: string | null;
   size: string | null;
   final_price: string;
+  base_price?: string; // preço sem campanha (para mostrar "de/por")
+  campaign_name?: string | null;
   available_stock: number;
 }
 

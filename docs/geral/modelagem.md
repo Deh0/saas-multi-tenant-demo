@@ -67,6 +67,7 @@ Todos em `TENANT_APPS` (cada loja tem os seus), sem FK para `Tenant`:
 - `crm.ConfiguracaoClientes`: regra de cliente recorrente da loja (registro único).
 - `production.OrdemDeProducao` (peça = variação, prazo, responsável, quantidade produzida e quem concluiu), `EtapaDeProducao` (sequência, responsável e prazo por etapa), `MaterialDaOrdem` (matéria-prima por unidade) e `TempoDeProducao` (dias por produto). "Atrasado" e "Em etapa X" são calculados, não gravados.
 - `orders.Order` ganhou `channel` (online/balcão) e `sold_by` (quem vendeu no balcão); `orders.SolicitacaoDevolucao` guarda os pedidos de troca e devolução dos clientes.
+- `campaigns.Campanha`: período, tipo e valor do desconto, produtos e coleções (M2M). O preço com desconto é calculado em `ProductVariant.final_price` (o preço sem campanha fica em `base_price`); `OrderItem.campaign` registra qual campanha deu o preço, para medir o desempenho.
 - `notifications.Notificacao`: uma linha por pessoa da equipe, com `read_at` (lida ou não).
 - Em `users`: `Employee.permissions_override` (permissões individuais que substituem as do cargo) e `User.must_change_password` (senha provisória). `Role.permissions` guarda a lista de módulos do ERP do cargo.
 
