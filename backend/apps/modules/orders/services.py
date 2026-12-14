@@ -172,6 +172,8 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None, cupom
         # Frete grátis: o cliente não paga o frete, mas a loja continua pagando a etiqueta
         # (Shipping.price guarda o custo real). Assim a NF-e sai sem frete, e não com "desconto".
         desconto, valor_frete = cupons.calcular(cupom_valido, subtotal, valor_frete)
+        # O Mercado Pago não cobra pedidos de R$ 0,00: o total nunca fica abaixo do mínimo
+        desconto = max(min(desconto, subtotal + valor_frete - cupons.TOTAL_MINIMO), Decimal("0.00"))
     order = Order.objects.create(
         user=user,
         # Cópia do endereço no momento da compra: é o registro válido da entrega,

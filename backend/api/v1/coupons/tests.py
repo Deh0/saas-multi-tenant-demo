@@ -11,7 +11,7 @@ from apps.modules.nfe.models import FiscalInformation
 from apps.modules.nfe.services import montar_nota
 from apps.modules.orders import services as pedidos
 from apps.modules.orders.models import Order
-from apps.modules.shipping.models import Shipping
+from apps.modules.shipping.models import Shipping, ShippingSettings
 from apps.shared.core.testing_integracoes import COTACAO, ENDERECO, ME, IntegracoesTestCase
 
 URL = "/api/v1/coupons/"
@@ -77,6 +77,15 @@ class UsoDeCuponsTests(CuponsTestCase):
 
         self.cupom(code="GRANDE", discount_type="fixed", discount_value=Decimal("500"), usage_limit_per_user=None)
         self.assertEqual(self.comprar_com("GRANDE", quantidade=1).data["discount_value"], "30.00")
+
+    def test_total_nunca_fica_abaixo_do_minimo_cobravel(self):
+        self.cupom(code="TUDO", discount_type="fixed", discount_value=Decimal("500"))
+        ShippingSettings.objects.all().delete()  # loja sem frete: o desconto zeraria o pedido
+        self.api.post("/api/v1/orders/cart/items/", {"product": self.caneca.id, "quantity": 1})
+
+        dados = self.api.post("/api/v1/orders/cart/checkout/", {"coupon": "TUDO"}, format="json").data
+
+        self.assertEqual((dados["discount_value"], dados["total_price"]), ("29.00", "1.00"))
 
     def test_frete_gratis_zera_o_frete_do_cliente_mas_guarda_o_custo_real(self):
         self.cupom(code="FRETEGRATIS", discount_type="free_shipping", discount_value=0)

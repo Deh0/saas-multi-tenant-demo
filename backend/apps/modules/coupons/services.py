@@ -17,6 +17,8 @@ from django.utils import timezone
 from .models import Coupon, CouponUsage
 
 CENTAVO = Decimal("0.01")
+# Menor total de pedido que o Mercado Pago aceita cobrar (cupom de 100% não zera o pedido)
+TOTAL_MINIMO = Decimal("1.00")
 
 
 class CupomInvalido(Exception):

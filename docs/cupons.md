@@ -23,6 +23,7 @@ para o cliente e para o fisco, a venda simplesmente não teve frete cobrado.
   último uso ao mesmo tempo não passam do limite.
 - Pedido cancelado (inclusive por expiração) devolve o uso do cupom.
 - Cupom já usado não pode ser excluído (os pedidos guardam a referência): desative-o.
+- O total do pedido nunca fica abaixo de R$ 1,00 (`TOTAL_MINIMO`): o Mercado Pago não cobra R$ 0,00.
 
 ## API
 
