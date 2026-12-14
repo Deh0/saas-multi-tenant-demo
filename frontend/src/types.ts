@@ -280,6 +280,35 @@ export interface Campanha {
   desempenho?: { pedidos: number; receita: string; unidades: number; mais_vendidos: { produto: string; quantidade: number }[] };
 }
 
+export interface PagamentoGestao {
+  id: number;
+  pedido: number;
+  cliente: string;
+  forma: string;
+  valor: string;
+  status: string;
+  detalhe: string | null;
+  parcelas: number | null;
+  canal: string;
+  data: string;
+  suspeita: string | null;
+}
+
+export interface NotaFiscalGestao {
+  id: number;
+  pedido: number;
+  pedido_status: string;
+  cliente: string;
+  numero: string;
+  serie: string | null;
+  valor: string;
+  status: string;
+  motivo_rejeicao: string | null;
+  danfe_url: string | null;
+  xml_url: string | null;
+  data: string;
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;

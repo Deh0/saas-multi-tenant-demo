@@ -11,6 +11,7 @@ import Devolucoes from './gestao/Devolucoes';
 import Compras from './gestao/Compras';
 import Financeiro from './gestao/Financeiro';
 import Funcionarios from './gestao/Funcionarios';
+import Pagamentos from './gestao/Pagamentos';
 import Producao from './gestao/Producao';
 import {
   catalogApi,
@@ -30,7 +31,7 @@ import {
 } from '../services/api';
 import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'balcao' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'funcionarios' | 'producao' | 'campanhas' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'balcao' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'funcionarios' | 'producao' | 'campanhas' | 'pagamentos' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -45,7 +46,7 @@ export default function Painel() {
   // Abas do ERP aparecem só para quem tem o módulo liberado (dono: todos; funcionário: os do cargo)
   const modulos = user.erp_modules ?? [];
   const abasVisiveis = (
-    ['resumo', 'balcao', 'produtos', 'estoque', 'pedidos', 'cupons', 'campanhas', 'avaliacoes', 'clientes', 'financeiro', 'compras', 'producao', 'funcionarios', 'loja', 'configuracoes'] as Aba[]
+    ['resumo', 'balcao', 'produtos', 'estoque', 'pedidos', 'cupons', 'campanhas', 'avaliacoes', 'clientes', 'financeiro', 'pagamentos', 'compras', 'producao', 'funcionarios', 'loja', 'configuracoes'] as Aba[]
   ).filter(
     (a) =>
       (a !== 'funcionarios' || user.is_owner) && // funcionários e cargos: só o dono
@@ -70,6 +71,7 @@ export default function Painel() {
       {aba === 'cupons' && <AbaCupons />}
       {aba === 'campanhas' && <Campanhas />}
       {aba === 'financeiro' && <Financeiro />}
+      {aba === 'pagamentos' && <Pagamentos />}
       {aba === 'compras' && <Compras />}
       {aba === 'clientes' && <Clientes />}
       {aba === 'funcionarios' && <Funcionarios />}
@@ -82,7 +84,7 @@ export default function Painel() {
 }
 
 // Abas que pertencem a um módulo do ERP (as demais são da equipe em geral)
-const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro', compras: 'compras', clientes: 'clientes', producao: 'producao' };
+const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro', pagamentos: 'financeiro', compras: 'compras', clientes: 'clientes', producao: 'producao' };
 
 const ROTULO_ABA: Record<Aba, string> = {
   resumo: 'Resumo',
@@ -93,6 +95,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   cupons: 'Cupons',
   campanhas: 'Campanhas',
   financeiro: 'Financeiro',
+  pagamentos: 'Pagamentos e notas',
   compras: 'Compras',
   clientes: 'Clientes',
   funcionarios: 'Funcionários',

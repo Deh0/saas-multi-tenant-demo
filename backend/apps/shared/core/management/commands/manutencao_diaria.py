@@ -35,6 +35,18 @@ def limpar_tokens_e_auditoria():
     return {"tokens": tokens, "auditoria": auditoria}
 
 
+def conciliar_pagamentos():
+    """RF074.5: pega pagamentos cujo webhook se perdeu (sem credenciais, não faz nada)."""
+    from django.db import connection
+
+    from apps.modules.payments import gestao
+    from apps.modules.payments.services import configuracao
+
+    if configuracao(connection.tenant) is None:
+        return 0
+    return gestao.conciliar(connection.tenant)
+
+
 def avisos_internos():
     """Notificações do dia para a equipe: contas vencendo e compras sem resposta."""
     from apps.modules.finance import services as financeiro
@@ -82,6 +94,7 @@ def manutencao_da_loja():
     resultado = {"pedidos_expirados": pedidos.expirar_pedidos_nao_pagos()}
     resultado["lembretes_de_carrinho"] = notificacoes.lembrar_carrinhos_abandonados()
     resultado["avisos_internos"] = avisos_internos()
+    resultado["pagamentos_conciliados"] = conciliar_pagamentos()
     limite = timezone.now() - timedelta(days=settings.CARRINHO_RETENCAO_DIAS)
     parados = Cart.objects.com_ultima_atividade().filter(ultima_atividade__lt=limite).values_list("pk", flat=True)
     resultado["carrinhos"], _ = Cart.objects.filter(pk__in=list(parados)).delete()

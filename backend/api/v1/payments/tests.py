@@ -317,3 +317,45 @@ class DevolucaoPeloClienteTests(PagamentoTestCase):
             f"/api/v1/orders/{self.pedido['id']}/return-request/", {"kind": "regret"}
         )
         self.assertEqual(resposta.status_code, 404)
+
+
+class GestaoDePagamentosTests(PagamentoTestCase):
+    """RF074 e RF076.3: busca, suspeitas, indicadores, conciliação e lista de notas."""
+
+    URL = "/api/v1/payments/manage/"
+
+    def test_conciliacao_aplica_o_status_do_mercado_pago(self):
+        order = Order.objects.get(pk=self.pedido["id"])
+        Payment.objects.create(order=order, payment_method="pix", amount=order.total_price, external_id="ORD9")
+        self.mock.add(responses.GET, f"{MP}/v1/orders/ORD9", json=self.mp_order(order_id="ORD9", metodo="pix"))
+        self.mock.add(responses.POST, f"{FOCUS}/v2/nfe", json={"status": "processando_autorizacao"}, status=202)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resposta = self.cliente_api(self.dono).post(f"{self.URL}reconcile/")
+
+        self.assertEqual(resposta.data["atualizados"], 1)
+        self.assertEqual(Order.objects.get(pk=order.pk).status, "payment_confirmed")
+
+    def test_recusas_repetidas_viram_suspeita_e_indicadores(self):
+        order = Order.objects.get(pk=self.pedido["id"])
+        for _ in range(3):
+            Payment.objects.create(order=order, payment_method="visa", amount=10, status="rejected")
+        Payment.objects.create(order=order, payment_method="visa", amount=order.total_price, status="approved")
+        api = self.cliente_api(self.dono)
+
+        lista = api.get(self.URL, {"suspicious": 1}).data["results"]
+        self.assertTrue(lista and all(p["suspeita"] == "3 recusas em 24 h" for p in lista))
+        indicadores = api.get(f"{self.URL}indicators/").data
+        self.assertEqual(
+            (indicadores["aprovados"], indicadores["recusados"], indicadores["taxa_aprovacao"]), (1, 3, 25.0)
+        )
+        self.assertEqual(len(api.get(f"{self.URL}order/{order.id}/").data), 4)
+        self.assertEqual(len(api.get(self.URL, {"search": "Cli"}).data["results"]), 4)
+
+    def test_lista_de_notas_e_permissao(self):
+        order = Order.objects.get(pk=self.pedido["id"])
+        order.invoices.create(amount=order.total_price, status="erro_autorizacao", rejection_reason="NCM inválido")
+        dados = self.cliente_api(self.dono).get("/api/v1/nfe/invoices/", {"status": "erro_autorizacao"}).data["results"]
+        self.assertEqual(dados[0]["motivo_rejeicao"], "NCM inválido")
+        self.assertEqual(self.cliente_api(self.cliente).get(self.URL).status_code, 403)
+        self.assertEqual(self.cliente_api(self.cliente).get("/api/v1/nfe/invoices/").status_code, 403)

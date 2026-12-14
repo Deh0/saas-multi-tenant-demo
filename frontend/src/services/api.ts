@@ -16,7 +16,9 @@ import {
   CategoriaFinanceira,
   Funcionario,
   Notificacao,
+  NotaFiscalGestao,
   OrdemProducao,
+  PagamentoGestao,
   ClienteResumo,
   IndicadoresClientes,
   PerfilCliente,
@@ -408,6 +410,27 @@ export const paymentsApi = {
     post<{ order: Order; warnings: string[] }>(`/api/v1/payments/orders/${orderId}/refund/`, {
       return_to_stock: devolverAoEstoque,
     }),
+};
+
+// ------------------------------------------------------------------ ERP: pagamentos e notas (módulo financeiro)
+export const paymentsManageApi = {
+  listar: (params: { search?: string; status?: string; method?: string; suspicious?: string } = {}) =>
+    request<Paginated<PagamentoGestao>>(`/api/v1/payments/manage/${query(params)}`),
+  indicadores: (dias = 30) =>
+    request<{
+      aprovado: string;
+      aprovados: number;
+      recusados: number;
+      taxa_aprovacao: number | null;
+      estornado: string;
+      pendentes: number;
+      suspeitos: number;
+      por_forma: { forma: string; total: string; quantidade: number }[];
+    }>(`/api/v1/payments/manage/indicators/?days=${dias}`),
+  tentativas: (orderId: number) => request<PagamentoGestao[]>(`/api/v1/payments/manage/order/${orderId}/`),
+  conciliar: () => post<{ atualizados: number }>('/api/v1/payments/manage/reconcile/'),
+  notas: (params: { search?: string; status?: string } = {}) =>
+    request<Paginated<NotaFiscalGestao>>(`/api/v1/nfe/invoices/${query(params)}`),
 };
 
 export const nfeApi = {
