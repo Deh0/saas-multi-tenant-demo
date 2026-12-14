@@ -7,7 +7,9 @@ from api.v1.orders.serializers import OrderSerializer, PaymentSerializer
 from apps.modules.orders.models import Order
 from apps.modules.payments import services
 from apps.modules.shipping import services as frete
-from apps.shared.core.permissions import is_tenant_staff
+from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
+from apps.shared.users.auditoria import registrar
+from apps.shared.users.models import AuditLog
 
 
 def pedido_do_usuario(request, order_id):
@@ -83,3 +85,34 @@ class MercadoPagoWebhookView(APIView):
         aceito = services.processar_webhook(request.tenant, request.data, request.headers, request.query_params)
         # Respondemos rápido: se não for 2xx, o Mercado Pago tenta de novo mais tarde
         return Response(status=status.HTTP_200_OK if aceito else status.HTTP_400_BAD_REQUEST)
+
+
+class RefundView(APIView):
+    """POST {"return_to_stock": true}: reembolsa o cliente e cancela o pedido pago (só a equipe).
+
+    Uso típico: direito de arrependimento (CDC art. 49, 7 dias após o recebimento).
+    """
+
+    permission_classes = [IsTenantStaff]
+
+    def post(self, request, order_id):
+        order = get_object_or_404(Order, pk=order_id)
+        devolver = str(request.data.get("return_to_stock", True)).lower() not in ("false", "0", "")
+        try:
+            pelo_mercado_pago = services.reembolsar(
+                request.tenant, order, user=request.user, devolver_ao_estoque=devolver
+            )
+        except services.ErroPagamento as erro:
+            return Response({"detail": str(erro)}, status=status.HTTP_400_BAD_REQUEST)
+        registrar(request, AuditLog.PEDIDO_STATUS, pedido=order.id, operacao="reembolso", estoque_devolvido=devolver)
+
+        avisos = []
+        if not pelo_mercado_pago:
+            avisos.append("Pedido pago fora do Mercado Pago: devolva o valor ao cliente pelo mesmo meio.")
+        if order.invoices.filter(status="autorizado").exists():
+            avisos.append(
+                "Este pedido tem NF-e autorizada: cancele a nota (até 24 h após a emissão) ou emita uma "
+                "nota de devolução com o seu contador."
+            )
+        order.refresh_from_db()
+        return Response({"order": OrderSerializer(order).data, "warnings": avisos})

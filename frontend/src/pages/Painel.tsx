@@ -10,6 +10,7 @@ import {
   inventoryApi,
   nfeApi,
   ordersApi,
+  paymentsApi,
   PROXIMOS_STATUS,
   settingsApi,
   shippingApi,
@@ -383,6 +384,24 @@ function AbaPedidos() {
     }
   };
 
+  // Reembolso: ação irreversível com dinheiro, por isso duas confirmações explícitas
+  const reembolsar = async (pedido: Order) => {
+    const total = formatarPreco(pedido.total_price);
+    if (!window.confirm(`Devolver ${total} ao cliente e cancelar o pedido #${pedido.id}? Não dá para desfazer.`)) return;
+    const devolver = window.confirm(
+      'Os produtos voltam para o estoque? (OK = sim, ainda não saíram ou voltaram em bom estado; Cancelar = não)',
+    );
+    setErro(null);
+    setAviso(null);
+    try {
+      const resposta = await paymentsApi.refund(pedido.id, devolver);
+      await carregar();
+      setAviso(['Reembolso solicitado e pedido cancelado. O cliente foi avisado por e-mail.', ...resposta.warnings].join(' '));
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
   const cancelarNota = (invoiceId: number) => {
     const justificativa = window.prompt('Motivo do cancelamento da NF-e (mínimo de 15 caracteres):');
     if (justificativa) executar(() => nfeApi.cancel(invoiceId, justificativa), 'Pedido de cancelamento enviado.');
@@ -516,6 +535,13 @@ function AbaPedidos() {
                       </button>
                       <button type="button" className="secundario" onClick={() => executar(() => ordersApi.cancel(p.id), 'Pedido cancelado.')}>
                         Cancelar
+                      </button>
+                    </div>
+                  )}
+                  {['payment_confirmed', 'in_production', 'ready_to_ship', 'shipped', 'delivered'].includes(p.status) && (
+                    <div className="acoes">
+                      <button type="button" className="link" onClick={() => reembolsar(p)}>
+                        Reembolsar e cancelar
                       </button>
                     </div>
                   )}

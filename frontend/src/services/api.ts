@@ -262,6 +262,11 @@ export const paymentsApi = {
     post<{ payment: Payment; order: Order }>(`/api/v1/payments/orders/${orderId}/card/`, dados),
   pix: (orderId: number) => post<Payment>(`/api/v1/payments/orders/${orderId}/pix/`),
   status: (orderId: number) => request<Order>(`/api/v1/payments/orders/${orderId}/status/`),
+  // Equipe: devolve o dinheiro (Mercado Pago) e cancela o pedido pago
+  refund: (orderId: number, devolverAoEstoque: boolean) =>
+    post<{ order: Order; warnings: string[] }>(`/api/v1/payments/orders/${orderId}/refund/`, {
+      return_to_stock: devolverAoEstoque,
+    }),
 };
 
 export const nfeApi = {

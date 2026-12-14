@@ -374,3 +374,31 @@ def resumo_de_vendas(dias=30):
             for s in estoque_baixo
         ],
     }
+
+
+@transaction.atomic
+def cancelar_pedido_pago(order, user=None, devolver_ao_estoque=True):
+    """Cancela um pedido que já tinha sido pago (ex.: arrependimento, CDC art. 49).
+
+    O reembolso em si é feito pelo módulo de pagamentos ANTES de chamar esta função.
+    devolver_ao_estoque: True se os produtos não saíram ou voltaram em bom estado.
+    """
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status not in STATUS_VENDIDOS:
+        raise RegraDeNegocio("Só é possível cancelar desta forma pedidos que já foram pagos.")
+    if devolver_ao_estoque:
+        for item in order.items.select_related("product_variant__product"):
+            estoque.movimentar(
+                item.product_variant,
+                "entry",
+                item.quantity,
+                user=user,
+                motivo="Devolução de pedido cancelado",
+                referencia_tipo="order",
+                referencia_id=order.id,
+            )
+    order.status = CANCELADO
+    order.save(update_fields=["status", "updated_at"])
+    cupons.liberar_uso(order)
+    _registrar_historico(order, CANCELADO, user)
+    return order

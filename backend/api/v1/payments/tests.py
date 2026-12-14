@@ -205,3 +205,43 @@ class PagamentoEmPedidoCanceladoTests(PagamentoTestCase):
         self.assertEqual(order.status, "canceled")
         self.assertTrue(any("pedido cancelado" in m.subject for m in mail.outbox))
         self.assertIn("dono@lojateste.com", {m.to[0] for m in mail.outbox})
+
+
+class ReembolsoTests(PagamentoTestCase):
+    def pagar_com_cartao(self):
+        self.mock.add(responses.POST, f"{MP}/v1/orders", json=self.mp_order(order_id="ORD1"))
+        self.mock.add(responses.POST, f"{FOCUS}/v2/nfe", json={"status": "processando_autorizacao"}, status=202)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.api.post(f"{self.base}/card/", BRICK, format="json")
+        self.assertEqual(Order.objects.get(pk=self.pedido["id"]).status, "payment_confirmed")
+
+    def test_reembolsa_no_mercado_pago_cancela_e_devolve_ao_estoque(self):
+        self.pagar_com_cartao()
+        estoque_pago = self.estoque().quantity
+        self.mock.add(responses.POST, f"{MP}/v1/orders/ORD1/refund", json={"id": "ORD1", "status": "refunded"})
+
+        resposta = self.cliente_api(self.dono).post(f"{self.base}/refund/", {"return_to_stock": True}, format="json")
+
+        self.assertEqual(resposta.status_code, 200, resposta.data)
+        self.assertEqual(resposta.data["order"]["status"], "canceled")
+        self.assertEqual(Payment.objects.get(external_id="ORD1").status, "refunded")
+        self.assertEqual(self.estoque().quantity, estoque_pago + 2)
+        chamada = self.chamadas(f"{MP}/v1/orders/ORD1/refund")[0]
+        self.assertTrue(chamada.request.headers.get("X-Idempotency-Key"))
+
+    def test_recusa_do_mercado_pago_nao_cancela_nada(self):
+        self.pagar_com_cartao()
+        self.mock.add(
+            responses.POST, f"{MP}/v1/orders/ORD1/refund", json={"message": "insufficient balance"}, status=400
+        )
+
+        resposta = self.cliente_api(self.dono).post(f"{self.base}/refund/")
+
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(Order.objects.get(pk=self.pedido["id"]).status, "payment_confirmed")
+        self.assertEqual(Payment.objects.get(external_id="ORD1").status, "approved")
+
+    def test_so_a_equipe_e_so_pedido_pago(self):
+        self.assertEqual(self.api.post(f"{self.base}/refund/").status_code, 403)
+        resposta = self.cliente_api(self.dono).post(f"{self.base}/refund/")
+        self.assertEqual(resposta.status_code, 400)  # ainda aguardando pagamento

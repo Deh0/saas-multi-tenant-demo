@@ -117,3 +117,21 @@ compra de teste em cada sandbox e confira:
 - O frete é enviado como um único volume.
 - Estorno (reembolso) de pagamentos ainda é feito pelo painel do Mercado Pago.
 - Boleto e parcelamento com juros não foram implementados.
+
+
+## Reembolso (Mercado Pago)
+
+`POST /api/v1/payments/orders/<id>/refund/` `{"return_to_stock": true}` (só a equipe; botão
+**Reembolsar e cancelar** na aba Pedidos do painel). Uso típico: direito de arrependimento
+(CDC art. 49, 7 dias após o recebimento).
+
+1. Chama `POST /v1/orders/{id}/refund` no Mercado Pago (reembolso **total**, com chave de idempotência).
+2. Só se o Mercado Pago aceitar: o pagamento vira `refunded`, o pedido é cancelado, o uso do cupom é
+   devolvido e, se escolhido, os produtos voltam ao estoque (entrada com motivo "Devolução").
+3. O cliente recebe o e-mail de cancelamento. Se o pedido tinha NF-e autorizada, o painel avisa para
+   cancelar a nota (até 24 h) ou emitir uma nota de devolução com o contador.
+
+Pedido confirmado manualmente (pago "por fora") é só cancelado; a loja devolve o valor pelo mesmo meio.
+
+> **Validar no sandbox antes de usar com clientes reais**, como foi feito com os pagamentos:
+> pague um pedido de teste com o cartão de teste e clique em "Reembolsar e cancelar".

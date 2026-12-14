@@ -47,6 +47,15 @@ class MercadoPagoClient:
     def consultar_order(self, order_id):
         return requisitar("Mercado Pago", "GET", f"{BASE_URL}/v1/orders/{order_id}", headers=self._headers())
 
+    def reembolsar_order(self, order_id, idempotency_key):
+        """Reembolso TOTAL da order (corpo vazio). O dinheiro volta ao cartão ou à conta do Pix."""
+        return requisitar(
+            "Mercado Pago",
+            "POST",
+            f"{BASE_URL}/v1/orders/{order_id}/refund",
+            headers=self._headers(idempotency_key),
+        )
+
 
 def assinatura_webhook_valida(secret, x_signature, x_request_id, data_id):
     """Confere se o webhook veio mesmo do Mercado Pago.

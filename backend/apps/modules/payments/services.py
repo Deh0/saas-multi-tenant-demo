@@ -266,3 +266,33 @@ def processar_webhook(tenant, dados, headers, params):
         payment = _registrar(order, metodo, resposta)
     aplicar_status(tenant, payment, resposta)
     return True
+
+
+REEMBOLSADO = "refunded"
+
+
+def reembolsar(tenant, order, user=None, devolver_ao_estoque=True):
+    """Devolve o dinheiro ao cliente (Mercado Pago) e cancela o pedido pago.
+
+    Ordem importa: primeiro o Mercado Pago confirma o reembolso; só então o pedido é
+    cancelado no nosso banco. Se o Mercado Pago recusar, nada muda aqui.
+    Pedido pago "por fora" (confirmado manualmente pela equipe) é só cancelado: a loja
+    devolve o dinheiro pelo mesmo meio que recebeu.
+    """
+    if order.status not in pedidos.STATUS_VENDIDOS:
+        raise ErroPagamento("Só pedidos pagos podem ser reembolsados.")
+    pagamento = order.payments.filter(status=APROVADO, external_id__isnull=False).order_by("-id").first()
+    if pagamento is not None:
+        try:
+            resposta = _cliente(tenant).reembolsar_order(
+                pagamento.external_id, idempotency_key=f"refund-{pagamento.id}"
+            )
+        except ErroIntegracao as erro:
+            logger.warning("Reembolso recusado para o pedido #%s: %s", order.id, erro)
+            raise ErroPagamento(f"O Mercado Pago não aceitou o reembolso: {erro}") from erro
+        Payment.objects.filter(pk=pagamento.pk).update(status=REEMBOLSADO, raw_response=resposta)
+    try:
+        pedidos.cancelar_pedido_pago(order, user=user, devolver_ao_estoque=devolver_ao_estoque)
+    except pedidos.RegraDeNegocio as erro:
+        raise ErroPagamento(str(erro)) from erro
+    return pagamento is not None
