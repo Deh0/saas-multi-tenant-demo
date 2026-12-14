@@ -63,6 +63,7 @@ export interface SalesSummary {
   dias: number;
   meta_do_mes: { meta: string; vendido: string; percentual: number } | null;
   producao_atrasada?: { id: number; peca: string; pendente: number; dias: number }[];
+  serie?: { granularidade: 'dia' | 'mes'; pontos: { data: string; receita: string; pedidos: number }[] };
   parados: { dias: number; produtos: { produto: string; disponivel: number }[] };
   receita: string;
   receita_anterior: string;

@@ -76,3 +76,18 @@ class MetaEParadosTests(LojaTestCase):
         estoque.movimentar(estoque.variacao_padrao(parado), "entry", 4)
         Product.objects.filter(pk=parado.pk).update(created_at=timezone.now() - timedelta(days=120))
         self.assertEqual(api.get(URL).data["parados"]["produtos"], [{"produto": "Vaso antigo", "disponivel": 4}])
+
+
+class SerieDeVendasTests(LojaTestCase):
+    def test_serie_diaria_com_zeros_e_mensal_em_12_meses(self):
+        Order.objects.create(user=self.cliente, subtotal_price=40, total_price=40, status="delivered")
+        api = self.cliente_api(self.dono)
+        serie = api.get(URL, {"days": 7}).data["serie"]
+        self.assertEqual(serie["granularidade"], "dia")
+        self.assertEqual(len(serie["pontos"]), 8)  # 7 dias atrás até hoje, inclusive
+        self.assertEqual(serie["pontos"][-1]["receita"], "40.00")
+        self.assertEqual(serie["pontos"][0]["receita"], "0.00")
+        mensal = api.get(URL, {"days": 365}).data["serie"]
+        self.assertEqual(mensal["granularidade"], "mes")
+        self.assertIn(len(mensal["pontos"]), (12, 13))
+        self.assertEqual(mensal["pontos"][-1]["receita"], "40.00")

@@ -215,3 +215,15 @@ fieldset.escolhas legend { font-size: 0.85rem; color: var(--cor-suave); }
 .conversa li.plataforma { background: #f3f3f3; border-left: 3px solid var(--cor-primaria); }
 .conversa p { margin: 0.25rem 0; white-space: pre-wrap; }
 .caixa-orcamento { background: #f7f9fc; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.6rem 0.9rem; margin-bottom: 0.8rem; }
+
+/* Gráfico de faturamento: grade e eixos discretos, textos nas cores de texto (não na cor da série) */
+.grafico-vendas { background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.8rem 1rem; margin: 0 0 1.5rem; }
+.grafico-vendas figcaption { font-size: 0.9rem; color: var(--cor-texto); margin-bottom: 0.4rem; }
+.grafico-area { position: relative; }
+.grafico-area svg { width: 100%; height: auto; display: block; }
+.grafico-vendas .grade { stroke: #eef1f4; stroke-width: 1; }
+.grafico-vendas .base { stroke: #c9d1d9; stroke-width: 1; }
+.grafico-vendas .eixo { fill: var(--cor-suave); font-size: 11px; }
+.grafico-vendas .rotulo-direto { fill: var(--cor-texto); font-size: 11px; font-weight: 600; }
+.grafico-vendas .dica { position: absolute; top: 0; transform: translateX(-50%); background: #fff; border: 1px solid var(--cor-borda); border-radius: 6px; padding: 0.35rem 0.6rem; font-size: 0.8rem; display: flex; flex-direction: column; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.08); white-space: nowrap; }
+.grafico-vendas details summary { cursor: pointer; font-size: 0.85rem; color: var(--cor-primaria); margin-top: 0.4rem; }

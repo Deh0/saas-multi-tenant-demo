@@ -365,6 +365,7 @@ def resumo_de_vendas(dias=30):
     )
     return {
         "dias": dias,
+        "serie": _serie_de_vendas(inicio, agora, por_mes=dias > 90),
         "meta_do_mes": _meta_do_mes(),
         "producao_atrasada": _producao_atrasada(),
         "parados": _produtos_parados(),
@@ -467,3 +468,40 @@ def _producao_atrasada():
         {"id": o.id, "peca": str(o.product_variant), "pendente": o.quantity, "dias": o.dias_de_atraso}
         for o in atrasadas()[:10]
     ]
+
+
+def _serie_de_vendas(inicio, fim, por_mes=False):
+    """RF039/RF040: faturamento por dia (ou por mês, em períodos longos) para o gráfico do Resumo.
+
+    Dias sem venda entram com zero: sem isso o gráfico "pularia" datas e enganaria a leitura.
+    """
+    from django.db.models import Count, Sum
+    from django.db.models.functions import TruncDate, TruncMonth
+
+    trunc = TruncMonth("created_at") if por_mes else TruncDate("created_at")
+    dados = {
+        (linha["periodo"].date() if hasattr(linha["periodo"], "date") else linha["periodo"]): linha
+        for linha in Order.objects.filter(status__in=STATUS_VENDIDOS, created_at__gte=inicio, created_at__lte=fim)
+        .annotate(periodo=trunc)
+        .values("periodo")
+        .annotate(receita=Sum("total_price"), pedidos=Count("id"))
+    }
+    serie = []
+    atual = timezone.localtime(inicio).date()
+    ultimo = timezone.localtime(fim).date()
+    if por_mes:
+        atual = atual.replace(day=1)
+    while atual <= ultimo:
+        linha = dados.get(atual, {})
+        serie.append(
+            {
+                "data": atual.isoformat(),
+                "receita": str(linha.get("receita") or "0.00"),
+                "pedidos": linha.get("pedidos", 0),
+            }
+        )
+        if por_mes:
+            atual = (atual.replace(day=28) + timedelta(days=4)).replace(day=1)
+        else:
+            atual += timedelta(days=1)
+    return {"granularidade": "mes" if por_mes else "dia", "pontos": serie}

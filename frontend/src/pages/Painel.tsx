@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 
 import { Estrelas } from '../components/Avaliacoes';
+import GraficoVendas from '../components/GraficoVendas';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import Balcao from './gestao/Balcao';
@@ -1089,6 +1090,8 @@ function AbaResumo() {
           {(resumo.producao_atrasada ?? []).map((o) => `#${o.id} ${o.peca} (${o.dias} dia(s))`).join(' · ')}
         </section>
       )}
+
+      {resumo.serie && <GraficoVendas pontos={resumo.serie.pontos} mensal={resumo.serie.granularidade === 'mes'} />}
 
       {resumo.meta_do_mes && (
         <section className="meta-vendas" aria-label="Meta de vendas do mês">

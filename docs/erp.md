@@ -25,7 +25,7 @@ poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
 |---|---|---|---|
 | Vender (balcão) | RF051, RF051.1 | Venda presencial (PDV): produtos com preço do servidor, Pix/dinheiro/maquininha, desconto, cliente por CPF ou "Consumidor final". Já nasce paga e entregue, baixa o estoque, entra no financeiro e registra quem vendeu (desempenho no perfil do funcionário) | `orders/balcao.py` |
 | Pedidos → Trocas e devoluções | RF052, RF052.1 | O cliente pede em "Meus pedidos" (arrependimento em 7 dias, defeito em 90, troca em 30, contados da entrega); a equipe aceita (arrependimento/defeito: **reembolso automático**) ou recusa com justificativa enviada por e-mail | `orders/devolucoes.py` |
-| Resumo | RF041–RF045, RF047, RF058 | Vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
+| Resumo | RF039–RF045, RF047, RF058 | **Gráfico de faturamento** (por dia; por mês em 12 meses, com tabela equivalente), vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
 | Financeiro | RF066–RF067 | Lançamentos de entrada e saída com categorias, contas a pagar, fluxo de caixa (saldo inicial, entradas, saídas, saldo final), lucro líquido, relatório CSV e meta de vendas. **Vendas pagas entram sozinhas e reembolsos saem sozinhos** | `apps/modules/finance` |
 | Pagamentos e notas | RF074.1–RF074.6, RF076.3–RF076.5 | Cada tentativa de pagamento com busca e filtros; tentativas por pedido; **suspeitas** (3+ recusas no mesmo pedido em 24 h ou recusa por risco); indicadores (aprovado, taxa de aprovação, estornos, pendentes); **conciliação com o Mercado Pago** (botão e diariamente na manutenção) para pegar webhooks perdidos; notas fiscais com busca, status, DANFE/XML, atualizar, cancelar e reemitir | `payments/gestao.py` |
 | Compras | RF068 | Fornecedores, produtos vinculados, solicitação pelo WhatsApp com mensagem pronta, etapas (aguardando → confirmado → em trânsito → entregue → finalizado), entrada no estoque e conta a pagar ao finalizar, prazo médio real, alertas e sugestões de compra | `apps/modules/suppliers`, `apps/modules/purchases` |
@@ -80,7 +80,7 @@ Ficaram para próximas versões, em ordem sugerida de valor:
 
 - **Campanhas dentro do estoque** (RF048), cupom exclusivo vinculado à campanha e **desempenho de cupons** (RF073.3).
 - **Anexos nos chamados** (RF080.5), **templates de e-mail** (RF087).
-- **Gráficos e BI** (RF039–RF040), **busca global e filtros reutilizáveis** (RF028), **status
+- **Mais gráficos de BI** e visualizações do site (RF040.1–RF040.3), **busca global e filtros reutilizáveis** (RF028), **status
   personalizados** (RF029), **painel personalizável** (RF049, RF065).
 - **Visualizações do site** (RF040.1–RF040.3), que dependem do Google Analytics.
 - **Exportação em PDF** (RF031): hoje as exportações são CSV, que abrem no Excel.
