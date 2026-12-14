@@ -103,6 +103,7 @@ class AuditoriaTests(LojaTestCase):
                 "name": "N",
                 "surname": "C",
                 "cpf": "39053344705",
+                "accept_terms": True,
             },
         )
         self.assertTrue(AuditLog.objects.filter(action=AuditLog.CADASTRO, user_email="nova@email.com").exists())

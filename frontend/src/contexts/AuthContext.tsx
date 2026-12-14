@@ -8,6 +8,7 @@ interface AuthContextValue {
   carregando: boolean;
   login: (email: string, senha: string) => Promise<void>;
   logout: () => void;
+  setUser: (user: User | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void authApi.logout();
   }, []);
 
-  return <AuthContext.Provider value={{ user, carregando, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, carregando, login, logout, setUser }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

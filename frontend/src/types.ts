@@ -14,8 +14,20 @@ export interface User {
   surname: string;
   cpf: string;
   phone_number: string | null;
+  date_of_birth?: string | null;
   is_staff: boolean;
   is_tenant_staff: boolean; // faz parte da equipe desta loja? (mostra o painel)
+}
+
+export interface StoreInfo {
+  name: string; // nome fantasia (ou razão social, se não houver)
+  corporate_name: string;
+  trade_name: string | null;
+  cnpj: string | null;
+  email: string;
+  phone_number: string | null;
+  logo_url: string | null;
+  description: string | null;
 }
 
 export interface Category {

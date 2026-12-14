@@ -19,6 +19,7 @@ import {
   Shipping,
   ShippingOption,
   Stock,
+  StoreInfo,
   StoreSettings,
   User,
 } from '../types';
@@ -157,8 +158,22 @@ export const authApi = {
     const dados = await post<{ access: string; refresh: string }>('/api/v1/auth/token/', { email, password });
     tokens.save(dados.access, dados.refresh);
   },
-  register: (dados: { email: string; password: string; name: string; surname: string; cpf: string }) =>
-    post<User>('/api/v1/auth/register/', dados),
+  register: (dados: {
+    email: string;
+    password: string;
+    name: string;
+    surname: string;
+    cpf: string;
+    accept_terms: boolean;
+    accept_marketing: boolean;
+  }) => post<User>('/api/v1/auth/register/', dados),
+  // LGPD: corrigir dados, preferências de privacidade, exportar e excluir a conta
+  updateMe: (dados: Partial<Pick<User, 'name' | 'surname' | 'phone_number' | 'date_of_birth'>>) =>
+    patch<User>('/api/v1/auth/me/', dados),
+  privacy: () => request<{ marketing: boolean }>('/api/v1/auth/me/privacy/'),
+  setMarketing: (marketing: boolean) => patch<{ marketing: boolean }>('/api/v1/auth/me/privacy/', { marketing }),
+  exportMyData: () => request<unknown>('/api/v1/auth/me/export/'),
+  deleteAccount: (password: string) => post<void>('/api/v1/auth/me/delete/', { password }),
   me: () => request<User>('/api/v1/auth/me/'),
   // Recuperação de senha: a resposta é sempre a mesma, exista a conta ou não
   pedirRedefinicao: (email: string) => post<{ detail: string }>('/api/v1/auth/password-reset/', { email }),
@@ -172,6 +187,11 @@ export const authApi = {
     tokens.clear();
     if (refresh) await post('/api/v1/auth/logout/', { refresh }).catch(() => undefined);
   },
+};
+
+export const storeApi = {
+  get: () => request<StoreInfo>('/api/v1/store/'),
+  update: (dados: Partial<StoreInfo>) => patch<StoreInfo>('/api/v1/store/', dados),
 };
 
 export const catalogApi = {

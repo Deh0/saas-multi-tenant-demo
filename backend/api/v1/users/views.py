@@ -2,21 +2,24 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import permissions, status, viewsets
-from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveAPIView
+from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveUpdateAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.shared.core.permissions import IsTenantStaff
 from apps.shared.core.throttling import LimiteDeTaxa
-from apps.shared.users import senhas
+from apps.shared.users import lgpd, senhas
 from apps.shared.users.auditoria import registrar
 from apps.shared.users.models import AuditLog
 
 from .serializers import (
     AuditLogSerializer,
     ChangePasswordSerializer,
+    DeleteAccountSerializer,
+    MeSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
+    PrivacySerializer,
     RegisterSerializer,
     UserSerializer,
 )
@@ -30,14 +33,61 @@ class UserViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAdminUser]
 
 
-class MeView(RetrieveAPIView):
-    """Retorna os dados do usuário logado (útil para o frontend após o login)."""
+class MeView(RetrieveUpdateAPIView):
+    """GET: dados do usuário logado. PATCH: corrige nome, telefone etc. (LGPD art. 18, III)."""
 
-    serializer_class = UserSerializer
+    serializer_class = MeSerializer
     permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
 
     def get_object(self):
         return self.request.user
+
+
+class ExportMyDataView(APIView):
+    """GET: baixa todos os dados pessoais do usuário nesta loja em JSON (portabilidade)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        registrar(request, AuditLog.DADOS_EXPORTADOS)
+        resposta = Response(lgpd.exportar_dados(request.user))
+        resposta["Content-Disposition"] = 'attachment; filename="meus-dados.json"'
+        return resposta
+
+
+class PrivacyView(APIView):
+    """GET/PATCH {"marketing": bool}: consentimento para receber ofertas, revogável a qualquer hora."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({"marketing": lgpd.aceita_marketing(request.user)})
+
+    def patch(self, request):
+        serializer = PrivacySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        lgpd.atualizar_marketing(request, request.user, serializer.validated_data["marketing"])
+        return Response({"marketing": lgpd.aceita_marketing(request.user)})
+
+
+class DeleteAccountView(APIView):
+    """POST {"password"}: exclui (anonimiza) a conta do cliente. Exige a senha como confirmação."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LimiteDeTaxa]
+    throttle_scope = "senha"
+
+    def post(self, request):
+        serializer = DeleteAccountSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not request.user.check_password(serializer.validated_data["password"]):
+            return Response({"password": ["Senha incorreta."]}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            lgpd.excluir_conta(request, request.user)
+        except lgpd.ExclusaoNaoPermitida as erro:
+            return Response({"detail": str(erro)}, status=status.HTTP_409_CONFLICT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class RegisterView(CreateAPIView):

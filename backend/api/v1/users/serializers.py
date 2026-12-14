@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.shared.core.permissions import is_tenant_staff
+from apps.shared.users.lgpd import registrar_consentimentos
 from apps.shared.users.models import AuditLog
 
 
@@ -22,14 +23,33 @@ class UserSerializer(serializers.ModelSerializer):
         return is_tenant_staff(obj, getattr(request, "tenant", None))
 
 
+class MeSerializer(UserSerializer):
+    """Dados do próprio usuário. E-mail e CPF não mudam por aqui (são a identidade da conta)."""
+
+    class Meta(UserSerializer.Meta):
+        fields = UserSerializer.Meta.fields + ["date_of_birth"]
+        read_only_fields = UserSerializer.Meta.read_only_fields + ["email", "cpf"]
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     """Cadastro de cliente pela vitrine."""
 
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    # LGPD: o aceite dos termos é obrigatório e explícito (o checkbox não vem marcado).
+    # O de marketing é opcional e separado (consentimento por finalidade).
+    accept_terms = serializers.BooleanField(write_only=True)
+    accept_marketing = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = get_user_model()
-        fields = ["email", "password", "name", "surname", "cpf", "phone_number"]
+        fields = ["email", "password", "name", "surname", "cpf", "phone_number", "accept_terms", "accept_marketing"]
+
+    def validate_accept_terms(self, value):
+        if value is not True:
+            raise serializers.ValidationError(
+                "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade."
+            )
+        return value
 
     def validate_email(self, value):
         email = value.lower()
@@ -53,7 +73,11 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        return get_user_model().objects.create_user(**validated_data)
+        validated_data.pop("accept_terms")
+        marketing = validated_data.pop("accept_marketing", False)
+        user = get_user_model().objects.create_user(**validated_data)
+        registrar_consentimentos(self.context.get("request"), user, True, marketing)
+        return user
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -75,3 +99,11 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField(style={"input_type": "password"})
     new_password = serializers.CharField(style={"input_type": "password"})
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    password = serializers.CharField(style={"input_type": "password"})
+
+
+class PrivacySerializer(serializers.Serializer):
+    marketing = serializers.BooleanField()

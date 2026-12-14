@@ -260,3 +260,8 @@ LINKS_ESQUEMA = config('LINKS_ESQUEMA', default='http')  # "https" em produção
 LINKS_PORTA = config('LINKS_PORTA', default='')  # ex.: "3000" para o React em desenvolvimento
 # Validade do link de redefinição de senha (o padrão do Django é 3 dias; usamos 1 hora)
 PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=3600, cast=int)
+
+# ------------------------------------------------------------------ LGPD
+# Versão atual dos Termos de Uso e da Política de Privacidade (gravada em cada aceite).
+# Ao mudar o texto das páginas /termos e /privacidade, atualize esta versão.
+TERMOS_VERSAO = config('TERMOS_VERSAO', default='2026-12')

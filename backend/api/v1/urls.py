@@ -16,4 +16,5 @@ urlpatterns = [
     path("nfe/", include("api.v1.nfe.urls")),
     path("shipping/", include("api.v1.shipping.urls")),
     path("settings/", include("api.v1.settings.urls")),
+    path("store/", include("api.v1.store.urls")),
 ]

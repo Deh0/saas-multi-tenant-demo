@@ -265,6 +265,8 @@ class LGPDConsent(models.Model):
     accepted = models.BooleanField(_("Aceito"), default=False)
     ip_address = models.GenericIPAddressField(_("Endereço IP"), null=True, blank=True)
     accepted_at = models.DateTimeField(_("Aceito em"), null=True, blank=True)
+    # Versão do documento aceito (ex.: "2026-12"): prova QUAL texto o titular aceitou (LGPD art. 8º)
+    version = models.CharField(_("Versão do documento"), max_length=20, blank=True, default="")
     expires_at = models.DateTimeField(_("Expira em"), null=True, blank=True)
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)

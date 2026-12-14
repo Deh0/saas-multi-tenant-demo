@@ -14,6 +14,7 @@ class AutenticacaoTests(LojaTestCase):
                 "name": "Nova",
                 "surname": "Cliente",
                 "cpf": "123.456.789-09",  # com máscara: o model guarda só os dígitos
+                "accept_terms": True,
             },
         )
         self.assertEqual(cadastro.status_code, 201, cadastro.data)

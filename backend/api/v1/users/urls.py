@@ -2,7 +2,17 @@ from django.urls import path
 
 from apps.shared.users.tenant_jwt_views import LogoutView, TenantTokenObtainPairView, TenantTokenRefreshView
 
-from .views import AuditLogView, ChangePasswordView, MeView, PasswordResetConfirmView, PasswordResetView, RegisterView
+from .views import (
+    AuditLogView,
+    ChangePasswordView,
+    DeleteAccountView,
+    ExportMyDataView,
+    MeView,
+    PasswordResetConfirmView,
+    PasswordResetView,
+    PrivacyView,
+    RegisterView,
+)
 
 urlpatterns = [
     # POST {"email": "...", "password": "..."} -> {"access": "...", "refresh": "..."}
@@ -14,6 +24,10 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     # GET com o header "X-Access-Token: Bearer <access>" -> dados do usuário logado
     path("me/", MeView.as_view(), name="me"),
+    # LGPD: exportar dados, preferências de privacidade e excluir conta
+    path("me/export/", ExportMyDataView.as_view(), name="me_export"),
+    path("me/privacy/", PrivacyView.as_view(), name="me_privacy"),
+    path("me/delete/", DeleteAccountView.as_view(), name="me_delete"),
     # POST {"email", "password", "name", "surname", "cpf"} -> cria a conta de cliente NESTA loja
     path("register/", RegisterView.as_view(), name="register"),
     # GET -> trilha de auditoria da loja (somente a equipe)
