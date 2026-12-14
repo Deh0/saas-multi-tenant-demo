@@ -152,5 +152,8 @@ def excluir_conta(request, user):
     user.date_of_birth = None
     user.is_active = False
     user.email_verified_at = None
+    user.totp_secret = ""  # o segredo do 2FA também é apagado
+    user.totp_enabled_at = None
+    user.totp_last_step = None
     user.set_unusable_password()
     user.save()

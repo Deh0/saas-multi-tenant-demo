@@ -93,6 +93,7 @@ class ExclusaoDeContaTests(LojaTestCase):
         self.assertEqual((self.cliente.name, self.cliente.phone_number), ("Cliente", None))
         self.assertNotEqual(self.cliente.cpf, "11144477735")
         self.assertFalse(self.cliente.has_usable_password())
+        self.assertEqual((self.cliente.totp_secret, self.cliente.totp_enabled_at), ("", None))
         self.assertFalse(Address.objects.filter(user=self.cliente).exists())
         # O pedido (registro fiscal) continua existindo, com o endereço congelado
         pedido.refresh_from_db()
