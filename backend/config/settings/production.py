@@ -66,3 +66,15 @@ SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=0, cast=int)
 
 # Links nos e-mails sempre em HTTPS
 LINKS_ESQUEMA = config("LINKS_ESQUEMA", default="https")
+
+# Cache compartilhado entre os workers do gunicorn. O cache padrão do Django fica na memória de
+# CADA processo: com 3 workers, o limite de tentativas por IP valeria 3 vezes mais. O cache em
+# arquivo fica no container e é visto por todos os workers (suficiente para um servidor só;
+# com vários servidores, troque por Redis).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": config("CACHE_DIR", default="/tmp/django-cache"),
+        "TIMEOUT": 3600,
+    }
+}
