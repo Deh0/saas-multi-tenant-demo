@@ -1,0 +1,78 @@
+# ERP (sistema de gestão da loja)
+
+O ERP fica dentro do **Painel da loja** (`/painel`), em abas. Cada loja tem os próprios dados,
+porque todos os apps do ERP estão em `TENANT_APPS` (um schema por loja, sem FK para `Tenant`).
+
+## Quem vê o quê (RF035.1, RF084)
+
+| Perfil | Acesso |
+|---|---|
+| **Dono** (`UserMaster` ativo) | Tudo, inclusive funcionários e cargos |
+| **Funcionário** (`Employee` ativo) | Abas da operação (resumo, produtos, estoque, pedidos, cupons, avaliações, dados da loja) + os **módulos** liberados no cargo |
+| **Cliente** | Nada do painel |
+
+Os módulos liberáveis por cargo são `financeiro`, `compras` e `clientes`
+(`MODULOS_ERP` em `apps/shared/core/permissions.py`). Um funcionário pode ter
+**permissões individuais** que substituem as do cargo (RF084.1).
+Nas views, use `permission_classes = [ModuloERP("financeiro")]`.
+
+**Funcionários e cargos ficam só com o dono.** Se um funcionário pudesse editar cargos, ele
+poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
+
+## Módulos
+
+| Aba | Requisitos | O que faz | Onde |
+|---|---|---|---|
+| Resumo | RF041–RF045, RF047, RF058 | Vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
+| Financeiro | RF066–RF067 | Lançamentos de entrada e saída com categorias, contas a pagar, fluxo de caixa (saldo inicial, entradas, saídas, saldo final), lucro líquido, relatório CSV e meta de vendas. **Vendas pagas entram sozinhas e reembolsos saem sozinhos** | `apps/modules/finance` |
+| Compras | RF068 | Fornecedores, produtos vinculados, solicitação pelo WhatsApp com mensagem pronta, etapas (aguardando → confirmado → em trânsito → entregue → finalizado), entrada no estoque e conta a pagar ao finalizar, prazo médio real, alertas e sugestões de compra | `apps/modules/suppliers`, `apps/modules/purchases` |
+| Clientes | RF064 | Busca, indicadores (total, novos, recorrentes), perfil em seções, regra de recorrente configurável, cupom exclusivo para um cliente | `apps/modules/crm` |
+| Funcionários | RF033, RF082–RF086 | Cadastro com senha provisória, primeiro acesso obrigatório, cargos com módulos, desativar/reativar, nova senha, atividades (auditoria) | `apps/shared/users/funcionarios.py` |
+| Notificações (cabeçalho) | RF078 | Avisos internos por pessoa: novo pedido, estoque baixo, avaliação negativa, conta vencendo, compra sem resposta, pagamento em pedido cancelado | `apps/modules/notifications` |
+| Pedidos, Cupons, Avaliações, Dados da loja | RF029.2, RF050, RF053, RF054, RF073, RF074.4, RF077, RF079.1 | Já existiam (ver `docs/cupons.md`, `docs/avaliacoes.md`, `docs/integracoes.md`) | |
+
+## Privacidade na página de clientes (LGPD)
+
+- A lista mostra CPF, e-mail e telefone **mascarados** (`***.444.777-**`, `an***@x.com`).
+- Contato e endereço completos aparecem **só enquanto o cliente tem pedido em andamento**:
+  é quando a equipe precisa deles para nota fiscal e entrega (RF064.2).
+- O CPF completo exige uma ação explícita ("Revelar para conferência"), só com pedido em andamento,
+  e **cada revelação fica na auditoria** com quem viu e quando (RF064.2.1).
+
+## Senhas da equipe
+
+- A **senha provisória** aparece uma única vez para o dono, que a entrega ao funcionário. Ela **não
+  vai por e-mail**: um e-mail interceptado entregaria o acesso. O e-mail de boas-vindas só traz o
+  endereço de acesso.
+- No primeiro login, a API só libera "me", troca de senha e logout até a pessoa criar a própria senha
+  (`TenantJWTAuthentication`, `must_change_password`). Isso vale no servidor, não só na tela.
+- Desativar um funcionário encerra as sessões **na hora** e bloqueia novos logins; o histórico fica.
+
+### Por que não há expiração de senha a cada 90 dias (RF034.1)
+
+A recomendação atual do NIST (SP 800-63B, seção 5.1.1.2) é **não** forçar troca periódica: as pessoas
+passam a usar senhas previsíveis ("Loja@2026", "Loja@2027"). A troca só deve ser exigida quando há
+suspeita de vazamento. No lugar disso, a plataforma oferece senha forte validada, bloqueio por
+tentativas, verificação em duas etapas e "nova senha" pelo dono (que derruba as sessões).
+
+## Rotinas automáticas (`manutencao_diaria`)
+
+Além do que já fazia (expirar pedidos não pagos, lembrete de carrinho, limpezas), cria as
+notificações de **contas vencendo em 3 dias** e de **compras sem resposta há 24 h**, sem repetir o
+mesmo aviso no mesmo dia, e apaga notificações lidas há mais de 90 dias.
+
+## Requisitos ainda não implementados
+
+Ficaram para próximas versões, em ordem sugerida de valor:
+
+- **Venda no balcão / PDV** (RF051): venda feita por funcionário, registrando quem vendeu.
+- **Trocas e devoluções solicitadas pelo cliente** (RF052): hoje o reembolso é iniciado pela loja.
+- **Produção** (RF069–RF071): ordens de produção, etapas e entrada no estoque.
+- **Campanhas** (RF048, RF072) e **desempenho de cupons** (RF073.3).
+- **Gestão de pagamentos** (RF074.1–RF074.6): busca, tentativas, conciliação com o Mercado Pago.
+- **Notas fiscais** como página própria (RF076.3–RF076.5): hoje ficam na aba Pedidos.
+- **Suporte com protocolo** (RF080), **orçamentos** (RF081), **templates de e-mail** (RF087).
+- **Gráficos e BI** (RF039–RF040), **busca global e filtros reutilizáveis** (RF028), **status
+  personalizados** (RF029), **painel personalizável** (RF049, RF065).
+- **Visualizações do site** (RF040.1–RF040.3), que dependem do Google Analytics.
+- **Exportação em PDF** (RF031): hoje as exportações são CSV, que abrem no Excel.

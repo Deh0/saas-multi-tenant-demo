@@ -62,6 +62,24 @@ Os e-mails aparecem **no terminal do `runserver`** (em desenvolvimento não são
 | Painel → Pedidos → Baixar planilha (CSV) | Abre no Excel com acentos e valores certos |
 | Estoque mínimo: definir 3 e vender até chegar nele | Equipe recebe "Estoque baixo" por e-mail |
 
+## 3.1 ERP (sistema de gestão)
+
+| Teste | Esperado |
+|---|---|
+| Painel → Funcionários: criar o cargo "Contador" só com Financeiro | Cargo listado |
+| Cadastrar um funcionário com esse cargo | A senha provisória aparece uma vez; ele recebe e-mail sem a senha |
+| Entrar como o funcionário | Vai direto para "Crie a sua senha"; depois só vê a aba Financeiro além das da operação |
+| Desativar o funcionário | A sessão dele cai e o login passa a falhar; aparece em "Ver desativados" |
+| Financeiro: lançar o aluguel com vencimento amanhã | Aparece em "Contas vencidas ou a vencer"; "Marcar como paga" muda o saldo |
+| Pagar um pedido na loja | A venda aparece sozinha como entrada no Financeiro |
+| Financeiro: definir a meta do mês | Barra de progresso no Resumo |
+| Compras: cadastrar fornecedor com WhatsApp e solicitar | Abre o WhatsApp com a mensagem pronta |
+| Avançar a compra até "Conferir e finalizar" | Pergunta a quantidade recebida; entra no estoque e vira conta a pagar |
+| Clientes: abrir um cliente sem pedido em andamento | CPF, e-mail e telefone mascarados; sem endereço |
+| Com pedido pago e não entregue | Contato completo; "Revelar para conferência" mostra o CPF e registra na auditoria |
+| Clientes → Dar um cupom exclusivo | O cliente recebe o código por e-mail; outra conta não consegue usar |
+| Sininho (Notificações) | Novo pedido, estoque baixo, avaliação negativa etc.; marcar como lida |
+
 ## 4. Mercado Pago (no sandbox, com o cartão de teste)
 
 | Teste | Esperado |
@@ -96,5 +114,5 @@ Esperado: `{"status": "ok"}`.
 5. Ativar o 2FA na sua conta de dona da loja.
 6. Testar o reembolso no sandbox (item 4).
 
-Guias completos: `docs/seguranca-lgpd.md`, `docs/cupons.md`, `docs/avaliacoes.md`,
+Guias completos: `docs/erp.md`, `docs/seguranca-lgpd.md`, `docs/cupons.md`, `docs/avaliacoes.md`,
 `docs/integracoes.md` e `docs/deploy.md`.

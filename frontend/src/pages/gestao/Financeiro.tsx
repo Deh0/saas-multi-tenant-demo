@@ -51,7 +51,7 @@ export default function Financeiro() {
         setCategorias(c);
       })
       .catch((e) => setErro((e as Error).message));
-  }, [inicio, fim]);
+  }, [inicio, fim, mes]);
   useEffect(carregar, [carregar]);
 
   const executar = async (acao: () => Promise<unknown>, sucesso: string) => {

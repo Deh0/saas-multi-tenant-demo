@@ -56,3 +56,16 @@ Os dois apps (`coupons`, `reviews`) ficam em `TENANT_APPS` e seguem a regra das 
 - `Review`: nota de 1 a 5, com `UniqueConstraint(user, product)` (uma avaliação por cliente e produto) e `order` como prova da compra. `status` controla a moderação (pendente, publicada, recusada).
 
 Detalhes em `docs/cupons.md` e `docs/avaliacoes.md`.
+
+### ERP
+
+Todos em `TENANT_APPS` (cada loja tem os seus), sem FK para `Tenant`:
+
+- `finance.Lancamento`: entrada ou saída com categoria, valor, vencimento (`due_date`) e data de pagamento (`paid_at`). **Sem `paid_at` é uma conta em aberto**: assim "contas a pagar" e "fluxo de caixa" usam a mesma tabela. Os lançamentos automáticos guardam a origem em `source` ("venda", "estorno", "compra:<id>") e o pedido em `order`; a constraint `lancamento_automatico_unico` impede lançar a mesma venda duas vezes. `CategoriaFinanceira` tem as categorias padrão (`system_key`) e as criadas pela loja. `MetaDeVendas` guarda a meta de cada mês.
+- `suppliers.Supplier` e `SupplierProduct` (produtos que cada fornecedor oferece, com custo e "principal").
+- `purchases.PurchaseOrder` (uma data por etapa: confirmado, enviado, entregue, finalizado; é com elas que o prazo médio é calculado) e `PurchaseOrderItem` (aponta para a **variação**, onde fica o estoque, e guarda a quantidade pedida e a recebida).
+- `crm.ConfiguracaoClientes`: regra de cliente recorrente da loja (registro único).
+- `notifications.Notificacao`: uma linha por pessoa da equipe, com `read_at` (lida ou não).
+- Em `users`: `Employee.permissions_override` (permissões individuais que substituem as do cargo) e `User.must_change_password` (senha provisória). `Role.permissions` guarda a lista de módulos do ERP do cargo.
+
+Detalhes em `docs/erp.md`.
