@@ -78,6 +78,12 @@ Os e-mails aparecem **no terminal do `runserver`** (em desenvolvimento não são
 | Clientes: abrir um cliente sem pedido em andamento | CPF, e-mail e telefone mascarados; sem endereço |
 | Com pedido pago e não entregue | Contato completo; "Revelar para conferência" mostra o CPF e registra na auditoria |
 | Clientes → Dar um cupom exclusivo | O cliente recebe o código por e-mail; outra conta não consegue usar |
+| Vender (balcão): 2 itens, Pix, consumidor final | Pedido já entregue; estoque baixa; entrada no Financeiro; seu nome como vendedor |
+| Campanhas: 10% numa coleção por 1 dia | Vitrine mostra "de/por"; carrinho e balcão cobram o preço com desconto |
+| Produção: ordem com etapas e matéria-prima | Etapas em ordem; ao concluir, a peça entra e a matéria-prima sai do estoque |
+| Cliente: "Solicitar troca ou devolução" num pedido entregue | Aparece em Pedidos → Trocas e devoluções; aceitar arrependimento faz o reembolso |
+| Pagamentos e notas: "Conciliar com o Mercado Pago" | Pagamentos pendentes recebem o status real |
+| Suporte: abrir um chamado de Orçamento | Responder no admin da plataforma (bribatti.com.br/admin) com valor e prazo; a loja é notificada e, ao aceitar, vira conta a pagar |
 | Sininho (Notificações) | Novo pedido, estoque baixo, avaliação negativa etc.; marcar como lida |
 
 ## 4. Mercado Pago (no sandbox, com o cartão de teste)
