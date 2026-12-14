@@ -230,6 +230,20 @@ export interface Funcionario {
   atividades?: { data: string; acao: string; detalhes: Record<string, unknown> }[];
 }
 
+export interface Devolucao {
+  id: number;
+  order: number;
+  order_total: string;
+  customer: string;
+  kind: 'regret' | 'defect' | 'exchange';
+  kind_display: string;
+  reason: string;
+  status: 'pending' | 'accepted' | 'denied' | 'done';
+  status_display: string;
+  response: string;
+  created_at: string;
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;
@@ -399,6 +413,7 @@ export interface Order {
   coupon_code?: string | null;
   channel?: 'online' | 'balcao';
   sold_by_name?: string | null;
+  returns?: { id: number; kind: string; status: string; status_display: string; response: string }[];
   total_price: string;
   items: {
     id: number;

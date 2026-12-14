@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { FormAvaliacao } from '../components/Avaliacoes';
@@ -15,14 +15,19 @@ export default function MeusPedidos() {
   const [erro, setErro] = useState<string | null>(null);
   // Item (pedido + produto) com o formulário de avaliação aberto
   const [avaliando, setAvaliando] = useState<string | null>(null);
+  // Pedido com o formulário de troca/devolução aberto (RF052)
+  const [devolvendo, setDevolvendo] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!user) return;
+  const recarregar = useCallback(() => {
     ordersApi
       .list()
       .then((dados) => setPedidos(dados.results))
       .catch((e) => setErro(e.message));
-  }, [user]);
+  }, []);
+
+  useEffect(() => {
+    if (user) recarregar();
+  }, [user, recarregar]);
 
   if (carregando) return <p>Carregando...</p>;
   if (!user) return <Navigate to="/login" state={{ voltarPara: '/pedidos' }} />;
@@ -71,6 +76,27 @@ export default function MeusPedidos() {
                 </li>
               ))}
             </ul>
+            {(pedido.returns ?? []).map((d) => (
+              <p key={d.id} className="observacao-esquerda">
+                {d.kind}: <strong>{d.status_display}</strong>
+                {d.response && <> — "{d.response}"</>}
+              </p>
+            ))}
+            {pedido.status === 'delivered' && !(pedido.returns ?? []).some((d) => ['pending', 'accepted'].includes(d.status)) && (
+              devolvendo === pedido.id ? (
+                <FormDevolucao
+                  pedidoId={pedido.id}
+                  aoTerminar={() => {
+                    setDevolvendo(null);
+                    recarregar();
+                  }}
+                />
+              ) : (
+                <button type="button" className="link" onClick={() => setDevolvendo(pedido.id)}>
+                  Solicitar troca ou devolução
+                </button>
+              )
+            )}
             {pedido.shipping && (
               <p className="observacao-esquerda">
                 Entrega: {pedido.shipping.shipping_method}
@@ -109,5 +135,46 @@ export default function MeusPedidos() {
         ))
       )}
     </section>
+  );
+}
+
+function FormDevolucao({ pedidoId, aoTerminar }: { pedidoId: number; aoTerminar: () => void }) {
+  const [tipo, setTipo] = useState('regret');
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    try {
+      await ordersApi.pedirDevolucao(pedidoId, tipo, motivo);
+      aoTerminar();
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  };
+
+  return (
+    <form className="form-avaliacao" onSubmit={enviar}>
+      <label>
+        O que você precisa?
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          <option value="regret">Desisti da compra (até 7 dias após receber)</option>
+          <option value="defect">O produto veio com defeito</option>
+          <option value="exchange">Quero trocar</option>
+        </select>
+      </label>
+      <label>
+        Conte o que aconteceu {tipo === 'regret' && '(opcional)'}
+        <textarea rows={3} maxLength={2000} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      </label>
+      <Mensagem texto={erro} />
+      <div className="acoes">
+        <button type="submit">Enviar solicitação</button>
+        <button type="button" className="link" onClick={aoTerminar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   );
 }

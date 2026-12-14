@@ -191,3 +191,42 @@ class OrderHistory(models.Model):
 
     def __str__(self):
         return f"Pedido #{self.order_id} - {self.status} em {self.created_at}"
+
+class SolicitacaoDevolucao(models.Model):
+    """Pedido de devolução, troca ou reembolso feito pelo CLIENTE (RF052).
+
+    Prazos do Código de Defesa do Consumidor:
+    - arrependimento: até 7 dias após o recebimento, sem justificativa (art. 49);
+    - defeito: até 90 dias para produtos duráveis (art. 26, II).
+    """
+
+    ARREPENDIMENTO = "regret"
+    DEFEITO = "defect"
+    TROCA = "exchange"
+    TIPOS = [(ARREPENDIMENTO, _("Arrependimento (7 dias)")), (DEFEITO, _("Produto com defeito")), (TROCA, _("Troca"))]
+    STATUS = [
+        ("pending", _("Em análise")),
+        ("accepted", _("Aceita")),
+        ("denied", _("Recusada")),
+        ("done", _("Concluída")),
+    ]
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="devolucoes", verbose_name=_("Pedido"))
+    kind = models.CharField(_("Tipo"), max_length=20, choices=TIPOS)
+    reason = models.TextField(_("Motivo informado pelo cliente"), max_length=2000, blank=True)
+    status = models.CharField(_("Status"), max_length=20, choices=STATUS, default="pending", db_index=True)
+    response = models.TextField(_("Resposta da loja"), max_length=2000, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name=_("Analisado por"),
+    )
+    decided_at = models.DateTimeField(_("Analisado em"), null=True, blank=True)
+    created_at = models.DateTimeField(_("Solicitado em"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Solicitação de devolução/troca")
+        verbose_name_plural = _("Solicitações de devolução/troca")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Pedido #{self.order_id} - {self.get_kind_display()}"

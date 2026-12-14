@@ -11,6 +11,7 @@ import {
   Cart,
   Category,
   Cargo,
+  Devolucao,
   CategoriaFinanceira,
   Funcionario,
   Notificacao,
@@ -422,6 +423,13 @@ export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
   cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
   markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+  // Trocas e devoluções (RF052)
+  pedirDevolucao: (id: number, kind: string, reason: string) =>
+    post<Devolucao>(`/api/v1/orders/${id}/return-request/`, { kind, reason }),
+  devolucoes: (status = 'pending') => request<Paginated<Devolucao>>(`/api/v1/orders/returns/?status=${status}`),
+  decidirDevolucao: (id: number, accept: boolean, response: string, return_to_stock = true) =>
+    post<Devolucao>(`/api/v1/orders/returns/${id}/decide/`, { accept, response, return_to_stock }),
+  concluirDevolucao: (id: number) => post<Devolucao>(`/api/v1/orders/returns/${id}/complete/`),
   // Venda no balcão (PDV): o servidor recalcula preços e total
   venderNoBalcao: (dados: {
     items: { variant: number; quantity: number }[];

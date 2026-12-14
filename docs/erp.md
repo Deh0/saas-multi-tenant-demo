@@ -24,6 +24,7 @@ poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
 | Aba | Requisitos | O que faz | Onde |
 |---|---|---|---|
 | Vender (balcão) | RF051, RF051.1 | Venda presencial (PDV): produtos com preço do servidor, Pix/dinheiro/maquininha, desconto, cliente por CPF ou "Consumidor final". Já nasce paga e entregue, baixa o estoque, entra no financeiro e registra quem vendeu (desempenho no perfil do funcionário) | `orders/balcao.py` |
+| Pedidos → Trocas e devoluções | RF052, RF052.1 | O cliente pede em "Meus pedidos" (arrependimento em 7 dias, defeito em 90, troca em 30, contados da entrega); a equipe aceita (arrependimento/defeito: **reembolso automático**) ou recusa com justificativa enviada por e-mail | `orders/devolucoes.py` |
 | Resumo | RF041–RF045, RF047, RF058 | Vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
 | Financeiro | RF066–RF067 | Lançamentos de entrada e saída com categorias, contas a pagar, fluxo de caixa (saldo inicial, entradas, saídas, saldo final), lucro líquido, relatório CSV e meta de vendas. **Vendas pagas entram sozinhas e reembolsos saem sozinhos** | `apps/modules/finance` |
 | Compras | RF068 | Fornecedores, produtos vinculados, solicitação pelo WhatsApp com mensagem pronta, etapas (aguardando → confirmado → em trânsito → entregue → finalizado), entrada no estoque e conta a pagar ao finalizar, prazo médio real, alertas e sugestões de compra | `apps/modules/suppliers`, `apps/modules/purchases` |
@@ -73,7 +74,6 @@ mesmo aviso no mesmo dia, e apaga notificações lidas há mais de 90 dias.
 
 Ficaram para próximas versões, em ordem sugerida de valor:
 
-- **Trocas e devoluções solicitadas pelo cliente** (RF052): hoje o reembolso é iniciado pela loja.
 - **Produção** (RF069–RF071): ordens de produção, etapas e entrada no estoque.
 - **Campanhas** (RF048, RF072) e **desempenho de cupons** (RF073.3).
 - **Gestão de pagamentos** (RF074.1–RF074.6): busca, tentativas, conciliação com o Mercado Pago.

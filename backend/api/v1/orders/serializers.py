@@ -171,6 +171,7 @@ class OrderSerializer(serializers.ModelSerializer):
     invoice = serializers.SerializerMethodField()
     coupon_code = serializers.CharField(source="coupon.code", read_only=True, default=None)
     sold_by_name = serializers.SerializerMethodField()
+    returns = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -185,6 +186,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "total_price",
             "channel",
             "sold_by_name",
+            "returns",
             "items",
             "history",
             "delivery_address",
@@ -194,6 +196,18 @@ class OrderSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_returns(self, obj):
+        return [
+            {
+                "id": d.id,
+                "kind": d.get_kind_display(),
+                "status": d.status,
+                "status_display": d.get_status_display(),
+                "response": d.response,
+            }
+            for d in obj.devolucoes.all()
+        ]
 
     def get_sold_by_name(self, obj):
         return obj.sold_by.get_full_name() if obj.sold_by_id else None

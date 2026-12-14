@@ -1,12 +1,17 @@
-from rest_framework import mixins, permissions, status, viewsets
+from django.shortcuts import get_object_or_404
+from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.modules.coupons import services as cupons
-from apps.modules.orders import services
-from apps.modules.orders.models import Order
+from apps.modules.orders import devolucoes, services
+from apps.modules.orders.models import Order, SolicitacaoDevolucao
 from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
 from apps.shared.core.throttling import LimiteDeTaxa
+from apps.shared.users.auditoria import registrar
+from apps.shared.users.models import AuditLog
 
 from .serializers import (
     AddItemSerializer,
@@ -140,7 +145,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
     def get_queryset(self):
         qs = (
             Order.objects.select_related("user", "sold_by", "coupon")
-            .prefetch_related("items", "history", "payments", "shippings", "invoices")
+            .prefetch_related("items", "history", "payments", "shippings", "invoices", "devolucoes")
             .order_by("-created_at")
         )
         if not is_tenant_staff(self.request.user, self.request.tenant):
@@ -156,6 +161,17 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         except services.RegraDeNegocio as e:
             return erro(str(e))
         return Response(OrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="return-request")
+    def return_request(self, request, pk=None):
+        """Cliente pede troca/devolução: POST {kind: regret|defect|exchange, reason}."""
+        try:
+            solicitacao = devolucoes.solicitar(
+                request.user, self.get_object(), request.data.get("kind"), request.data.get("reason") or ""
+            )
+        except devolucoes.ErroDevolucao as e:
+            return erro(str(e))
+        return Response(DevolucaoSerializer(solicitacao).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["post"], url_path="pos", permission_classes=[IsTenantStaff])
     def pos(self, request):
@@ -224,3 +240,73 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         except services.RegraDeNegocio as e:
             return erro(str(e))
         return Response(OrderSerializer(order).data)
+
+
+# ------------------------------------------------------------------ trocas e devoluções (RF052)
+
+
+class DevolucaoSerializer(serializers.ModelSerializer):
+    kind_display = serializers.CharField(source="get_kind_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    customer = serializers.CharField(source="order.user.get_full_name", read_only=True)
+    order_total = serializers.DecimalField(source="order.total_price", max_digits=10, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = SolicitacaoDevolucao
+        fields = [
+            "id",
+            "order",
+            "order_total",
+            "customer",
+            "kind",
+            "kind_display",
+            "reason",
+            "status",
+            "status_display",
+            "response",
+            "created_at",
+            "decided_at",
+        ]
+
+
+class DevolucoesDaEquipeView(ListAPIView):
+    """GET /api/v1/orders/returns/?status=pending: solicitações para a equipe analisar."""
+
+    serializer_class = DevolucaoSerializer
+    permission_classes = [IsTenantStaff]
+
+    def get_queryset(self):
+        qs = SolicitacaoDevolucao.objects.select_related("order__user")
+        if self.request.query_params.get("status"):
+            qs = qs.filter(status=self.request.query_params["status"])
+        return qs
+
+
+class DecidirDevolucaoView(APIView):
+    """POST {accept: bool, response, return_to_stock}: aceitar (reembolso automático) ou recusar."""
+
+    permission_classes = [IsTenantStaff]
+
+    def post(self, request, pk):
+        solicitacao = get_object_or_404(SolicitacaoDevolucao, pk=pk)
+        aceitar = str(request.data.get("accept")).lower() in ("true", "1")
+        devolver = str(request.data.get("return_to_stock", True)).lower() not in ("false", "0")
+        try:
+            solicitacao = devolucoes.decidir(
+                solicitacao, request.user, aceitar, request.data.get("response") or "", devolver_ao_estoque=devolver
+            )
+        except devolucoes.ErroDevolucao as e:
+            return erro(str(e))
+        registrar(request, AuditLog.PEDIDO_STATUS, pedido=solicitacao.order_id, operacao="devolucao", aceita=aceitar)
+        return Response(DevolucaoSerializer(solicitacao).data)
+
+
+class ConcluirDevolucaoView(APIView):
+    permission_classes = [IsTenantStaff]
+
+    def post(self, request, pk):
+        try:
+            solicitacao = devolucoes.concluir(get_object_or_404(SolicitacaoDevolucao, pk=pk), request.user)
+        except devolucoes.ErroDevolucao as e:
+            return erro(str(e))
+        return Response(DevolucaoSerializer(solicitacao).data)

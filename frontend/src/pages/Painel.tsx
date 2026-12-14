@@ -6,6 +6,7 @@ import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import Balcao from './gestao/Balcao';
 import Clientes from './gestao/Clientes';
+import Devolucoes from './gestao/Devolucoes';
 import Compras from './gestao/Compras';
 import Financeiro from './gestao/Financeiro';
 import Funcionarios from './gestao/Funcionarios';
@@ -441,6 +442,7 @@ function AbaPedidos() {
 
   return (
     <div>
+      <Devolucoes aoMudar={carregar} />
       <Mensagem texto={erro} />
       <Mensagem tipo="sucesso" texto={aviso} />
       <div className="exportar">

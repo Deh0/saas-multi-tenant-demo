@@ -245,3 +245,75 @@ class ReembolsoTests(PagamentoTestCase):
         self.assertEqual(self.api.post(f"{self.base}/refund/").status_code, 403)
         resposta = self.cliente_api(self.dono).post(f"{self.base}/refund/")
         self.assertEqual(resposta.status_code, 400)  # ainda aguardando pagamento
+
+
+class DevolucaoPeloClienteTests(PagamentoTestCase):
+    """RF052: o cliente pede; a loja aceita (reembolso automático) ou recusa com justificativa."""
+
+    def entregar(self):
+        from apps.modules.orders import services as pedidos
+
+        self.mock.add(responses.POST, f"{MP}/v1/orders", json=self.mp_order(order_id="ORD1"))
+        self.mock.add(responses.POST, f"{FOCUS}/v2/nfe", json={"status": "processando_autorizacao"}, status=202)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.api.post(f"{self.base}/card/", BRICK, format="json")
+        order = Order.objects.get(pk=self.pedido["id"])
+        for etapa in ("shipped", "delivered"):
+            pedidos.avancar_status(order, etapa)
+        return order
+
+    def pedir(self, kind="regret", reason=""):
+        return self.api.post(f"/api/v1/orders/{self.pedido['id']}/return-request/", {"kind": kind, "reason": reason})
+
+    def test_arrependimento_aceito_reembolsa(self):
+        self.entregar()
+        resposta = self.pedir()
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        self.assertEqual(self.pedir().status_code, 400)  # não abre duas
+        self.mock.add(responses.POST, f"{MP}/v1/orders/ORD1/refund", json={"id": "ORD1", "status": "refunded"})
+
+        decisao = self.cliente_api(self.dono).post(
+            f"/api/v1/orders/returns/{resposta.data['id']}/decide/", {"accept": True, "response": "Tudo certo!"}
+        )
+
+        self.assertEqual(decisao.status_code, 200, decisao.data)
+        self.assertEqual(decisao.data["status"], "done")
+        self.assertEqual(Order.objects.get(pk=self.pedido["id"]).status, "canceled")
+        self.assertEqual(Payment.objects.get(external_id="ORD1").status, "refunded")
+
+    def test_prazo_de_7_dias_e_pedido_nao_entregue(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.modules.orders.models import OrderHistory
+
+        self.assertEqual(self.pedir().status_code, 400)  # ainda não entregue
+        self.entregar()
+        OrderHistory.objects.filter(status="delivered").update(created_at=timezone.now() - timedelta(days=10))
+        self.assertIn("7 dias", self.pedir().data["detail"])
+        self.assertEqual(self.pedir("defect", "Veio trincada").status_code, 201)  # defeito: 90 dias
+
+    def test_recusa_exige_justificativa_e_so_a_equipe_decide(self):
+        self.entregar()
+        sid = self.pedir("exchange", "Quero outra cor").data["id"]
+        url = f"/api/v1/orders/returns/{sid}/decide/"
+        self.assertEqual(self.api.post(url, {"accept": False, "response": "x"}).status_code, 403)
+        equipe = self.cliente_api(self.dono)
+        self.assertEqual(equipe.post(url, {"accept": False}).status_code, 400)
+        recusa = equipe.post(url, {"accept": False, "response": "Cor esgotada"})
+        self.assertEqual(recusa.data["status"], "denied")
+        pedido = self.api.get(f"/api/v1/orders/{self.pedido['id']}/").data
+        self.assertEqual(pedido["returns"][0]["response"], "Cor esgotada")
+
+    def test_outro_cliente_nao_pede_pelo_pedido_alheio(self):
+        self.entregar()
+        from django.contrib.auth import get_user_model
+
+        outro = get_user_model().objects.create_user(
+            email="outro@x.com", password="x" * 12, cpf="39053344705", name="O", surname="X"
+        )
+        resposta = self.cliente_api(outro).post(
+            f"/api/v1/orders/{self.pedido['id']}/return-request/", {"kind": "regret"}
+        )
+        self.assertEqual(resposta.status_code, 404)
