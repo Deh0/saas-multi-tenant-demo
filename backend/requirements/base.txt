@@ -1,17 +1,17 @@
 # Dependências usadas em TODOS os ambientes (dev, testes e produção)
 asgiref==3.11.1
-Django==5.2.19
+Django==5.2.20
 django-cors-headers==4.9.0
 django-filter==25.1
 django-tenants==4.0.7
-djangorestframework==3.17.1
+djangorestframework==3.18.2
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.30.0
 Markdown==3.10.2
 pillow==13.0.0
 psycopg2-binary==2.9.13
 python-decouple==3.8
-sqlparse==0.5.5
+sqlparse==0.6.0
 tzdata==2026.2
 # Integrações externas (Mercado Pago, Focus NFe, Melhor Envio)
 requests==2.34.2
