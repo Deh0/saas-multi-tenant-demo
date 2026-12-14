@@ -172,14 +172,66 @@ As migrações rodam sozinhas quando o backend reinicia.
 
 ## 7. Backup do banco
 
-Gera um arquivo `.sql` com todas as lojas (todos os schemas):
+### Backup automático (todo dia)
+
+O script `scripts/backup.sh` salva **todas as lojas** num arquivo compactado em `/root/backups`,
+confere se o arquivo pode ser lido e apaga os backups locais com mais de 14 dias. Teste uma vez à mão:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T db pg_dump -U saas saas > backup-$(date +%F).sql
+./scripts/backup.sh
 ```
 
-Guarde os backups **fora** do servidor (ex.: Spaces da Digital Ocean). Os Droplets também
-oferecem backups automáticos semanais, como camada extra.
+Depois agende no cron, junto com a manutenção diária (próxima seção). As linhas prontas estão em
+`scripts/crontab.exemplo`:
+
+```bash
+crontab -e
+```
+
+### Cópia fora do servidor (obrigatório para clientes reais)
+
+Se o Droplet for perdido, um backup guardado só nele some junto. Use também:
+
+1. **Backups do Droplet** (painel da Digital Ocean → Droplet → Backups): cópia semanal da máquina inteira.
+2. **Cópia diária para o Spaces** (armazenamento da Digital Ocean): crie um *Space* privado e uma chave
+   de acesso, instale o `rclone` (`apt install rclone`), configure com `rclone config` (tipo "s3",
+   provedor "DigitalOcean") e acrescente ao cron, depois do backup:
+
+```bash
+47 3 * * * rclone copy /root/backups spaces:NOME-DO-SPACE/backups >> /var/log/saas-backup.log 2>&1
+```
+
+### Restaurar um backup
+
+Faça um teste de restauração de vez em quando: backup que nunca foi restaurado não é garantia.
+
+```bash
+docker compose -f docker-compose.prod.yml stop backend web
+```
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < /root/backups/ARQUIVO.dump
+```
+
+```bash
+docker compose -f docker-compose.prod.yml start backend web
+```
+
+## 8. Manutenção diária e monitoramento
+
+O comando `manutencao_diaria` (agendado no cron, veja `scripts/crontab.exemplo`) roda em todas as lojas:
+
+- cancela pedidos **não pagos há mais de 48 horas** (`PEDIDO_EXPIRA_HORAS`) e devolve o estoque
+  reservado. Pedidos com pagamento em análise ou Pix ainda válido não são tocados;
+- apaga sessões vencidas, carrinhos parados há 90 dias e auditoria com mais de 2 anos.
+
+Se algum pagamento for aprovado depois que o pedido já foi cancelado, a equipe da loja recebe um
+e-mail para decidir entre entregar ou reembolsar. A equipe também recebe e-mail quando um produto
+chega ao **estoque mínimo** (definido no estoque de cada produto).
+
+**Monitoramento:** cadastre `https://bribatti.com.br/api/v1/health/` num serviço gratuito como o
+UptimeRobot (verificação a cada 5 minutos). Ele responde `{"status": "ok"}` e funciona mesmo no modo
+privado. Se o site ou o banco caírem, você recebe um e-mail.
 
 ## Problemas comuns
 

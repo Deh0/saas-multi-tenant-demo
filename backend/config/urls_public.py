@@ -8,6 +8,8 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path
 
+from apps.shared.core.views import saude
+
 
 def home(request):
     return HttpResponse("Bribatti SaaS - Plataforma em desenvolvimento")
@@ -17,4 +19,5 @@ urlpatterns = [
     path("", home, name="home"),
     path("admin/", admin.site.urls),  # admin da plataforma: planos, lojas, domínios
     path("tenants/", include("apps.shared.tenants.urls")),
+    path("api/v1/health/", saude, name="health"),
 ]

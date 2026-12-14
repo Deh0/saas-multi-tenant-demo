@@ -13,9 +13,13 @@ O carrinho trabalha com VARIAÇÕES (ProductVariant), porque é na variação qu
 ficam o preço final (preço do produto + ajuste) e o estoque.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.modules.inventory import services as estoque
 from apps.modules.shipping import services as frete
@@ -256,3 +260,34 @@ def avancar_status(order, novo_status, user=None):
     order.save(update_fields=["status", "updated_at"])
     _registrar_historico(order, novo_status, user)
     return order
+
+
+def pedidos_para_expirar(horas=None):
+    """Pedidos aguardando pagamento há mais de `horas` e sem pagamento ainda em andamento.
+
+    Não expiramos se houver pagamento aprovado, em análise (cartão em revisão antifraude) ou
+    um Pix ainda dentro do prazo: o dinheiro pode estar a caminho.
+    """
+    horas = settings.PEDIDO_EXPIRA_HORAS if horas is None else horas
+    agora = timezone.now()
+    pagamento_vivo = Q(payments__status__in=["approved", "in_process"]) | Q(
+        Q(payments__status="pending")
+        & (Q(payments__pix_expires_at__isnull=True) | Q(payments__pix_expires_at__gt=agora))
+    )
+    return (
+        Order.objects.filter(status=AGUARDANDO_PAGAMENTO, created_at__lt=agora - timedelta(hours=horas))
+        .exclude(pk__in=Order.objects.filter(pagamento_vivo).values("pk"))
+        .order_by("pk")
+    )
+
+
+def expirar_pedidos_nao_pagos(horas=None):
+    """Cancela os pedidos abandonados e devolve o estoque reservado. Retorna quantos cancelou."""
+    total = 0
+    for order in pedidos_para_expirar(horas):
+        try:
+            cancelar_pedido(order)
+            total += 1
+        except RegraDeNegocio:
+            pass  # o pedido mudou de status no meio do caminho (ex.: acabou de ser pago)
+    return total

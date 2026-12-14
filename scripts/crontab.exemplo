@@ -1,0 +1,11 @@
+# Tarefas agendadas do servidor de produção. Para instalar (como root, no servidor):
+#   crontab -e      e cole as linhas abaixo (ajuste o caminho se o projeto estiver em outro lugar)
+#
+# Horários fora de 00:00 de propósito (servidores de backup costumam lotar na hora cheia).
+# A saída vai para arquivos de log em /var/log; confira de vez em quando.
+
+# Backup do banco todo dia às 03:17
+17 3 * * * /root/saas-multi-tenant-demo/scripts/backup.sh >> /var/log/saas-backup.log 2>&1
+
+# Manutenção diária às 04:07: expira pedidos não pagos, limpa tokens, carrinhos e auditoria antiga
+7 4 * * * cd /root/saas-multi-tenant-demo && docker compose -f docker-compose.prod.yml exec -T backend python manage.py manutencao_diaria >> /var/log/saas-manutencao.log 2>&1

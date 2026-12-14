@@ -265,3 +265,11 @@ PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=3600, cast=int
 # Versão atual dos Termos de Uso e da Política de Privacidade (gravada em cada aceite).
 # Ao mudar o texto das páginas /termos e /privacidade, atualize esta versão.
 TERMOS_VERSAO = config('TERMOS_VERSAO', default='2026-12')
+
+# ------------------------------------------------------------------ MANUTENÇÃO (manutencao_diaria)
+# Pedido sem pagamento é cancelado depois deste prazo e o estoque reservado volta para a venda.
+PEDIDO_EXPIRA_HORAS = config('PEDIDO_EXPIRA_HORAS', default=48, cast=int)
+# Retenção de dados (minimização, LGPD art. 16). O Marco Civil exige guardar registros de
+# acesso por no mínimo 6 meses; por isso a auditoria nunca é apagada antes de 183 dias.
+AUDITORIA_RETENCAO_DIAS = max(config('AUDITORIA_RETENCAO_DIAS', default=730, cast=int), 183)
+CARRINHO_RETENCAO_DIAS = config('CARRINHO_RETENCAO_DIAS', default=90, cast=int)

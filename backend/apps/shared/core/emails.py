@@ -51,3 +51,31 @@ def enviar_email(para, assunto, texto, tenant=None):
     except Exception:  # noqa: BLE001 - qualquer falha de SMTP só vai para o log
         logger.exception("Falha ao enviar e-mail '%s'", assunto)
         return False
+
+
+def emails_da_equipe(tenant=None):
+    """E-mails de quem deve receber os avisos operacionais da loja.
+
+    Donos (UserMaster) e funcionários ativos do schema atual, mais o e-mail de contato da loja.
+    """
+    from apps.shared.users.models import Employee, UserMaster  # evita import circular
+
+    tenant = tenant or loja_atual()
+    emails = set(UserMaster.objects.filter(status="active", user__is_active=True).values_list("user__email", flat=True))
+    emails |= set(Employee.objects.filter(status="active", user__is_active=True).values_list("user__email", flat=True))
+    if tenant is not None and getattr(tenant, "email", None):
+        emails.add(tenant.email)
+    return sorted(emails)
+
+
+def avisar_equipe(assunto, texto, tenant=None):
+    """Envia um aviso para a equipe da loja (depois do commit da transação atual)."""
+    from django.db import transaction
+
+    tenant = tenant or loja_atual()
+
+    def enviar():
+        for email in emails_da_equipe(tenant):
+            enviar_email(email, f"[{nome_da_loja(tenant)}] {assunto}", texto, tenant=tenant)
+
+    transaction.on_commit(enviar)

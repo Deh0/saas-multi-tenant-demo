@@ -182,3 +182,26 @@ class WebhookTests(PagamentoTestCase):
     def test_aviso_que_nao_e_de_pagamento_e_ignorado(self):
         resposta = self.cliente_api().post(f"{self.URL}?type=payment&data.id=1", {}, format="json")
         self.assertEqual(resposta.status_code, 200)
+
+
+class PagamentoEmPedidoCanceladoTests(PagamentoTestCase):
+    def test_avisa_a_equipe_e_nao_reativa_o_pedido(self):
+        from django.core import mail
+
+        from apps.modules.orders import services as pedidos
+        from apps.modules.payments import services as pagamentos
+
+        order = Order.objects.get(pk=self.pedido["id"])
+        payment = Payment.objects.create(
+            order=order, payment_method="pix", amount=order.total_price, external_id="ORD5"
+        )
+        pedidos.cancelar_pedido(order)  # ex.: expirou antes de o Pix cair
+        mail.outbox.clear()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            pagamentos.aplicar_status(self.tenant, payment, self.mp_order(order_id="ORD5", metodo="pix"))
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, "canceled")
+        self.assertTrue(any("pedido cancelado" in m.subject for m in mail.outbox))
+        self.assertIn("dono@lojateste.com", {m.to[0] for m in mail.outbox})

@@ -78,6 +78,7 @@ def movimentar(variante, tipo, quantidade, user=None, motivo=None, referencia_ti
         raise ValueError("A quantidade deve ser maior que zero.")
 
     stock = obter_estoque(variante, travar=True)
+    disponivel_antes = disponivel(stock)
     quantidade_registrada = quantidade
     agora = timezone.now()
 
@@ -115,7 +116,25 @@ def movimentar(variante, tipo, quantidade, user=None, motivo=None, referencia_ti
             reference_type=referencia_tipo or "manual_adjustment",
             reference_id=str(referencia_id) if referencia_id is not None else None,
         )
+    _avisar_se_atingiu_minimo(stock, disponivel_antes)
     return stock
+
+
+def _avisar_se_atingiu_minimo(stock, disponivel_antes):
+    """Avisa a equipe UMA vez, quando o disponível cruza o estoque mínimo (para repor a tempo)."""
+    if stock.minimum_quantity <= 0:
+        return  # a loja não definiu mínimo para este item
+    agora = disponivel(stock)
+    if disponivel_antes > stock.minimum_quantity >= agora:
+        from apps.shared.core.emails import avisar_equipe
+
+        nome = _nome(stock.product_variant)
+        avisar_equipe(
+            f"Estoque baixo: {nome}",
+            f'O produto "{nome}" chegou ao estoque mínimo.\n\n'
+            f"Disponível agora: {agora} (mínimo configurado: {stock.minimum_quantity}).\n"
+            "Registre a entrada de mercadoria no painel da loja quando repor.\n",
+        )
 
 
 @transaction.atomic
@@ -125,6 +144,7 @@ def baixar_reserva(variante, quantidade, user=None, referencia_id=None):
     Usado quando o pedido é pago.
     """
     stock = obter_estoque(variante, travar=True)
+    disponivel_antes = disponivel(stock)
     stock.quantity -= quantidade
     stock.reserved_quantity = max(stock.reserved_quantity - quantidade, 0)
     stock.last_exit_at = timezone.now()
@@ -138,4 +158,5 @@ def baixar_reserva(variante, quantidade, user=None, referencia_id=None):
         reference_type="order",
         reference_id=str(referencia_id) if referencia_id is not None else None,
     )
+    _avisar_se_atingiu_minimo(stock, disponivel_antes)
     return stock

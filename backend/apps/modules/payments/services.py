@@ -131,6 +131,7 @@ def aplicar_status(tenant, payment, resposta):
     """Atualiza o pagamento com a order do Mercado Pago e, se aprovada, confirma o pedido."""
     payment = Payment.objects.select_for_update().get(pk=payment.pk)
     transacao = _transacao(resposta)
+    status_anterior = payment.status
     payment.status = STATUS_DA_ORDER.get(resposta.get("status"), payment.status)
     payment.status_detail = transacao.get("status_detail") or resposta.get("status_detail")
     payment.installments = (transacao.get("payment_method") or {}).get("installments") or payment.installments
@@ -138,6 +139,20 @@ def aplicar_status(tenant, payment, resposta):
     payment.save()
 
     order = payment.order
+    if payment.status == APROVADO and order.status == pedidos.CANCELADO and status_anterior != APROVADO:
+        # Ex.: o pedido expirou e o cliente pagou depois. O dinheiro entrou: a loja precisa decidir
+        # (reembolsar no Mercado Pago ou combinar a entrega) e o cliente não pode ficar sem resposta.
+        logger.warning("Pagamento %s aprovado para o pedido cancelado #%s", payment.external_id, order.id)
+        from apps.shared.core.emails import avisar_equipe
+
+        avisar_equipe(
+            f"ATENÇÃO: pagamento recebido no pedido cancelado #{order.id}",
+            f"O Mercado Pago aprovou o pagamento {payment.external_id} (R$ {payment.amount}) do pedido "
+            f"#{order.id}, que já estava cancelado (o estoque reservado foi liberado).\n\n"
+            "Verifique se ainda há estoque e combine com o cliente: entregar o pedido ou reembolsar "
+            "o valor pelo painel do Mercado Pago.\n"
+            f"Cliente: {order.user.get_full_name()} <{order.user.email}>\n",
+        )
     if payment.status == APROVADO and order.status == pedidos.AGUARDANDO_PAGAMENTO:
         order = pedidos.marcar_como_pago(order)
         # Emite a NF-e depois que a transação confirmar o pagamento (falha na nota não desfaz o pagamento)

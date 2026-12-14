@@ -1,3 +1,8 @@
-from django.test import TestCase
+from apps.shared.core.testing import LojaTestCase
 
-# Create your tests here.
+
+class SaudeTests(LojaTestCase):
+    def test_health_responde_ok_sem_login(self):
+        resposta = self.cliente_api().get("/api/v1/health/")
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"status": "ok"})
