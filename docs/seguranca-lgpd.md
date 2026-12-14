@@ -81,6 +81,6 @@ de cartão do Mercado Pago (que carrega scripts e iframes do domínio dele).
 ## 8. Pendências conhecidas (próximos passos)
 
 - Autenticação em dois fatores para a equipe da loja.
-- Envio de e-mails em fila (ex.: Celery). Hoje o envio é síncrono, com `EMAIL_TIMEOUT` de 10 s.
+- Envio de e-mails em fila com novas tentativas (ex.: Celery). Hoje, em produção, o envio é feito numa thread: se o container reiniciar no meio, o e-mail se perde.
 - Mover os tokens do `localStorage` para cookies `HttpOnly`.
 - Política de retenção automática (apagar registros de auditoria e carrinhos antigos).
