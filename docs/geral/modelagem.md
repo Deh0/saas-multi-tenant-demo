@@ -36,3 +36,23 @@ O estoque é controlado por **variação** (`ProductVariant`, ex.: caneca azul t
 Como cada loja tem as próprias tabelas, os models da loja (produto, estoque, pedido...) **não** têm FK para `Tenant`: o schema já separa os dados. A exceção são as configurações da loja (Mercado Pago, Focus NFe, Melhor Envio), ligadas ao tenant por `OneToOne`.
 
 ----------------------------------------
+
+### Segurança e LGPD
+
+Ficam no app `users`, então existem **no schema público e em cada loja** (cada loja guarda os registros dos próprios usuários):
+
+- `User` ganhou campos de proteção: `failed_login_attempts` e `locked_until` (bloqueio por tentativas), `email_verified_at` (confirmação de e-mail) e `totp_secret` (criptografado), `totp_enabled_at` e `totp_last_step` (verificação em duas etapas).
+- `AuditLog`: trilha de auditoria **imutável** (o model recusa alteração e exclusão). Guarda ação, usuário, e-mail, IP, navegador e detalhes em JSON. A FK para o usuário é `SET_NULL` e o e-mail é copiado em `user_email`, para o registro continuar legível mesmo que o usuário mude.
+- `LGPDConsent`: cada aceite (termos, privacidade, marketing) com data, IP e `version` do documento aceito. Revogar o marketing cria um **novo** registro, em vez de apagar o anterior: o histórico prova o que o titular aceitou e quando.
+- Excluir a conta **anonimiza** o `User` (não apaga a linha), porque `Order.user` é `PROTECT`: pedidos e notas fiscais precisam ser guardados pelo prazo legal.
+
+Detalhes em `docs/seguranca-lgpd.md`.
+
+### Cupons e avaliações
+
+Os dois apps (`coupons`, `reviews`) ficam em `TENANT_APPS` e seguem a regra das lojas: **sem FK para `Tenant`**.
+
+- `Coupon`: o `code` é único **dentro da loja** (cada schema tem a própria tabela). `CouponUsage` liga cupom, cliente e pedido (`OneToOne` com `Order`: um cupom por pedido) e guarda o desconto concedido. `Order.coupon` (`SET_NULL`) aponta para o cupom usado; o valor fica congelado em `Order.discount_value`.
+- `Review`: nota de 1 a 5, com `UniqueConstraint(user, product)` (uma avaliação por cliente e produto) e `order` como prova da compra. `status` controla a moderação (pendente, publicada, recusada).
+
+Detalhes em `docs/cupons.md` e `docs/avaliacoes.md`.
