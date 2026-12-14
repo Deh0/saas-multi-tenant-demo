@@ -70,6 +70,6 @@ def apagar_arquivo(url):
 
     from django.db import connection
 
-    achado = re.search(rf"/{re.escape(connection.schema_name)}/(produtos/[0-9a-f]{{32}}\.webp)$", url or "")
+    achado = re.search(rf"/{re.escape(connection.schema_name)}/((?:produtos|loja)/[0-9a-f]{{32}}\.webp)$", url or "")
     if achado and default_storage.exists(achado.group(1)):
         default_storage.delete(achado.group(1))

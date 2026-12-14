@@ -47,3 +47,23 @@ class StoreInfoView(APIView):
             request, AuditLog.CONFIGURACOES_ALTERADAS, secao="identidade", campos=sorted(serializer.validated_data)
         )
         return Response(serializer.data)
+
+
+class LogoView(APIView):
+    """POST multipart {image}: envia o logo da loja (validado e regravado como as fotos)."""
+
+    permission_classes = [IsTenantStaff]
+
+    def post(self, request):
+        from apps.shared.core.uploads import ImagemInvalida, apagar_arquivo, salvar_imagem, url_publica
+
+        try:
+            caminho = salvar_imagem(request.FILES.get("image"), pasta="loja")
+        except ImagemInvalida as erro:
+            return Response({"image": [str(erro)]}, status=400)
+        loja = request.tenant
+        apagar_arquivo(loja.logo_url)  # o logo anterior (se foi enviado por aqui) sai do disco
+        loja.logo_url = url_publica(caminho, request)
+        loja.save(update_fields=["logo_url", "updated_at"])
+        registrar(request, AuditLog.CONFIGURACOES_ALTERADAS, secao="identidade", campos=["logo"])
+        return Response(StoreInfoSerializer(loja).data)

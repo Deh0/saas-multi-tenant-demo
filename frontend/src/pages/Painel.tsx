@@ -833,6 +833,21 @@ function AbaLoja() {
       setDados({ ...dados, [nome]: e.target.value }),
   });
 
+  const enviarLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!arquivo) return;
+    setErro(null);
+    setSucesso(null);
+    try {
+      const loja = await storeApi.enviarLogo(arquivo);
+      setDados((atual) => ({ ...atual, logo_url: loja.logo_url ?? '' }));
+      setSucesso('Logo enviado. Recarregue a página para vê-lo no cabeçalho.');
+    } catch (erroEnvio) {
+      setErro((erroEnvio as Error).message);
+    }
+  };
+
   const salvar = async (evento: FormEvent) => {
     evento.preventDefault();
     setErro(null);
@@ -870,7 +885,12 @@ function AbaLoja() {
         <input type="tel" {...campo('phone_number')} />
       </label>
       <label>
-        Endereço (URL) do logo
+        Logo (JPG, PNG ou WebP, até 8 MB)
+        {dados.logo_url && <img src={dados.logo_url} alt="Logo atual" style={{ maxHeight: 64, display: 'block' }} />}
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={enviarLogo} />
+      </label>
+      <label>
+        Ou o endereço (URL) de um logo já publicado
         <input type="url" placeholder="https://..." {...campo('logo_url')} />
       </label>
       <label>

@@ -106,6 +106,8 @@ As fotos de produto passam por `apps/shared/core/uploads.py`:
 - em produção, o nginx serve **só** `/media/<loja>/produtos/<uuid>.webp`; qualquer outro caminho
   em `/media/` responde 404.
 
+O **logo da loja** (Painel → Loja) usa o mesmo caminho: `POST /api/v1/store/logo/` passa por `salvar_imagem(pasta="loja")`, apaga o logo anterior enviado por ali e registra `CONFIGURACOES_ALTERADAS` na auditoria. O nginx só serve arquivos `.webp` com nome aleatório nas pastas `produtos/` e `loja/`.
+
 ## 8. Dependências com falhas conhecidas
 
 Bibliotecas também têm falhas de segurança descobertas com o tempo. Uma vez por mês (e antes de cada

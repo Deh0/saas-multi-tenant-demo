@@ -253,6 +253,12 @@ export const authApi = {
 export const storeApi = {
   get: () => request<StoreInfo>('/api/v1/store/'),
   update: (dados: Partial<StoreInfo>) => patch<StoreInfo>('/api/v1/store/', dados),
+  // O servidor valida a imagem, regrava em WebP e devolve a loja com o logo_url novo.
+  enviarLogo: (arquivo: File) => {
+    const dados = new FormData();
+    dados.append('image', arquivo);
+    return request<StoreInfo>('/api/v1/store/logo/', { method: 'POST', body: dados });
+  },
 };
 
 export const reviewsApi = {

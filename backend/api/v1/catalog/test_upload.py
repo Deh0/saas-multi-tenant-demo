@@ -107,3 +107,17 @@ class UploadDeImagemTests(LojaTestCase):
         self.assertEqual(api.delete(f"/api/v1/catalog/images/{segunda['id']}/").status_code, 204)
         self.assertFalse(self.storage.exists(nome))
         self.assertTrue(ProductImage.objects.filter(pk=primeira["id"]).exists())
+
+    def test_logo_da_loja(self):
+        from unittest import mock
+
+        arquivo = SimpleUploadedFile("logo.png", imagem("PNG", (300, 300)), content_type="image/png")
+        with mock.patch("apps.shared.core.uploads.default_storage", self.storage):
+            resposta = self.cliente_api(self.dono).post("/api/v1/store/logo/", {"image": arquivo}, format="multipart")
+        self.assertEqual(resposta.status_code, 200, resposta.data)
+        self.assertIn(f"/{self.tenant.schema_name}/loja/", resposta.data["logo_url"])
+        lixo = SimpleUploadedFile("x.png", b"nao sou imagem", content_type="image/png")
+        self.assertEqual(
+            self.cliente_api(self.dono).post("/api/v1/store/logo/", {"image": lixo}, format="multipart").status_code,
+            400,
+        )
