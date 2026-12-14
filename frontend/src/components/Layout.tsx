@@ -1,14 +1,16 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { nomeDaLoja, useLoja } from '../contexts/LojaContext';
+import BarreiraDeErro from './BarreiraDeErro';
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { quantidadeTotal } = useCart();
   const loja = useLoja();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const sair = () => {
     logout();
@@ -40,7 +42,10 @@ export default function Layout() {
         </nav>
       </header>
       <main className="conteudo">
-        <Outlet />
+        {/* key: ao trocar de página, a barreira "zera" e a nova página tenta de novo */}
+        <BarreiraDeErro key={location.pathname}>
+          <Outlet />
+        </BarreiraDeErro>
       </main>
       {/* Decreto 7.962/2013: identificação da empresa e contato visíveis no site */}
       <footer className="rodape">
