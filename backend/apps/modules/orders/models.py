@@ -5,6 +5,18 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 
+class CartQuerySet(models.QuerySet):
+    def com_ultima_atividade(self):
+        """Anota `ultima_atividade`: adicionar ou alterar um item NÃO muda Cart.updated_at,
+        então a atividade real é o mais recente entre o carrinho e os itens dele."""
+        from django.db.models import Max
+        from django.db.models.functions import Coalesce, Greatest
+
+        return self.annotate(
+            ultima_atividade=Greatest("updated_at", Coalesce(Max("items__updated_at"), "updated_at"))
+        )
+
+
 class Cart(models.Model):
     STATUS_CHOICES = [
         ("active", _("Ativo")),
@@ -18,6 +30,10 @@ class Cart(models.Model):
     )
     status = models.CharField(_("Status"), max_length=20, choices=STATUS_CHOICES, default="active")
     expires_at = models.DateTimeField(_("Expira em"), blank=True, null=True)
+    # Lembrete de carrinho abandonado (só para quem aceitou marketing): no máximo um por carrinho
+    reminder_sent_at = models.DateTimeField(_("Lembrete enviado em"), blank=True, null=True)
+
+    objects = CartQuerySet.as_manager()
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
 

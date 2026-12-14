@@ -4,11 +4,12 @@
 
 Em cada loja:
 1. cancela pedidos não pagos depois de PEDIDO_EXPIRA_HORAS (o estoque reservado volta);
-2. apaga tokens de sessão já vencidos (a lista de revogados não cresce para sempre);
-3. apaga carrinhos parados há mais de CARRINHO_RETENCAO_DIAS;
-4. apaga registros de auditoria mais antigos que AUDITORIA_RETENCAO_DIAS.
+2. envia UM lembrete de carrinho abandonado a quem aceitou receber marketing;
+3. apaga tokens de sessão já vencidos (a lista de revogados não cresce para sempre);
+4. apaga carrinhos parados há mais de CARRINHO_RETENCAO_DIAS;
+5. apaga registros de auditoria mais antigos que AUDITORIA_RETENCAO_DIAS.
 
-No schema público (usuários da plataforma) só os itens 2 e 4.
+No schema público (usuários da plataforma) só os itens 3 e 5.
 Um erro em uma loja é registrado e não impede as outras.
 """
 
@@ -35,12 +36,15 @@ def limpar_tokens_e_auditoria():
 
 
 def manutencao_da_loja():
+    from apps.modules.orders import notificacoes
     from apps.modules.orders import services as pedidos
     from apps.modules.orders.models import Cart
 
     resultado = {"pedidos_expirados": pedidos.expirar_pedidos_nao_pagos()}
+    resultado["lembretes_de_carrinho"] = notificacoes.lembrar_carrinhos_abandonados()
     limite = timezone.now() - timedelta(days=settings.CARRINHO_RETENCAO_DIAS)
-    resultado["carrinhos"], _ = Cart.objects.filter(updated_at__lt=limite).delete()
+    parados = Cart.objects.com_ultima_atividade().filter(ultima_atividade__lt=limite).values_list("pk", flat=True)
+    resultado["carrinhos"], _ = Cart.objects.filter(pk__in=list(parados)).delete()
     resultado.update(limpar_tokens_e_auditoria())
     return resultado
 

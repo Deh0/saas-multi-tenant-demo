@@ -221,6 +221,7 @@ docker compose -f docker-compose.prod.yml start backend web
 
 O comando `manutencao_diaria` (agendado no cron, veja `scripts/crontab.exemplo`) roda em todas as lojas:
 
+- envia **um** lembrete de carrinho abandonado (parado há mais de 24 h) a quem aceitou receber ofertas;
 - cancela pedidos **não pagos há mais de 48 horas** (`PEDIDO_EXPIRA_HORAS`) e devolve o estoque
   reservado. Pedidos com pagamento em análise ou Pix ainda válido não são tocados;
 - apaga sessões vencidas, carrinhos parados há 90 dias e auditoria com mais de 2 anos.

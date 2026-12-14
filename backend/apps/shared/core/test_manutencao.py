@@ -94,7 +94,11 @@ class ComandoManutencaoTests(LojaTestCase):
         Cart.objects.filter(pk=carrinho.pk).update(updated_at=timezone.now() - timedelta(days=120))
 
         saida = StringIO()
-        call_command("manutencao_diaria", stdout=saida, stderr=StringIO())
+        erros = StringIO()
+        try:
+            call_command("manutencao_diaria", stdout=saida, stderr=erros)
+        except SystemExit:
+            self.fail(erros.getvalue())
         connection.set_tenant(self.tenant)
 
         self.assertIn(self.tenant.schema_name, saida.getvalue())
