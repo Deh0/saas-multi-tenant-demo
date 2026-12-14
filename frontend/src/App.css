@@ -179,3 +179,10 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .lista-simples { list-style: none; padding: 0 !important; }
 .detalhe-fornecedor { border-top: 1px solid var(--cor-borda); margin-top: 0.8rem; padding-top: 0.5rem; }
 .link-whats { display: inline-block; margin: 0 0.6rem; font-size: 0.85rem; }
+.filtros { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+.filtros input:not([type]) { flex: 1 1 260px; }
+.filtros label.opcao { display: flex; align-items: center; gap: 0.3rem; font-size: 0.9rem; }
+.selo { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: #e8f0f8; color: var(--cor-primaria); font-size: 0.75rem; font-weight: 600; }
+.regra-recorrente { font-size: 0.85rem; color: var(--cor-suave); display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.regra-recorrente input { width: 4.2rem; }
+.perfil-cliente h3 { font-size: 0.95rem; margin: 0.9rem 0 0.3rem; }

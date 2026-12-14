@@ -44,6 +44,11 @@ class Coupon(models.Model):
     start_date = models.DateTimeField(_("Início"), null=True, blank=True)
     end_date = models.DateTimeField(_("Fim"), null=True, blank=True)
     is_active = models.BooleanField(_("Ativo"), default=True)
+    # Cupom exclusivo de um cliente (aplicado manualmente pela equipe, RF064.4): só ele consegue usar
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="cupons_exclusivos",
+        verbose_name=_("Exclusivo do cliente"),
+    )
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
 

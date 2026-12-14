@@ -5,4 +5,4 @@ class CrmConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.modules.crm"
     label = "crm"
-    verbose_name = "Crm"
+    verbose_name = "Clientes (CRM)"

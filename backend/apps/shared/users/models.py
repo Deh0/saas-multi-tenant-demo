@@ -316,6 +316,8 @@ class AuditLog(models.Model):
     FINANCEIRO = "financeiro"
     FUNCIONARIOS = "funcionarios"
     COMPRAS = "compras"
+    DADOS_PESSOAIS_ACESSADOS = "dados_pessoais_acessados"
+    CUPOM_EXCLUSIVO = "cupom_exclusivo"
 
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Usuário")

@@ -11,6 +11,9 @@ import {
   Cart,
   Category,
   CategoriaFinanceira,
+  ClienteResumo,
+  IndicadoresClientes,
+  PerfilCliente,
   Compra,
   Fornecedor,
   FornecedorDetalhe,
@@ -276,6 +279,19 @@ export const purchasesApi = {
     post<Compra>(`/api/v1/purchases/orders/${id}/advance/`, { status, received }),
   alertas: () => request<Compra[]>('/api/v1/purchases/alerts/'),
   sugestoes: () => request<SugestaoCompra[]>('/api/v1/purchases/suggestions/'),
+};
+
+// ------------------------------------------------------------------ ERP: clientes
+export const customersApi = {
+  listar: (params: { search?: string; recurring?: string; page?: number } = {}) =>
+    request<Paginated<ClienteResumo>>(`/api/v1/customers/${query(params)}`),
+  indicadores: (dias: number) => request<IndicadoresClientes>(`/api/v1/customers/indicators/?days=${dias}`),
+  perfil: (id: number) => request<PerfilCliente>(`/api/v1/customers/${id}/`),
+  revelarCpf: (id: number) => post<{ cpf: string }>(`/api/v1/customers/${id}/reveal-cpf/`),
+  cupom: (id: number, dados: { discount_type: string; discount_value: string; days: number }) =>
+    post<{ code: string; end_date: string }>(`/api/v1/customers/${id}/coupon/`, dados),
+  configurar: (dados: { pedidos_minimos: number; dias: number }) =>
+    patch<{ pedidos_minimos: number; dias: number }>('/api/v1/customers/settings/', dados),
 };
 
 export const couponsApi = {

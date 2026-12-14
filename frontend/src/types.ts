@@ -148,6 +148,46 @@ export interface SugestaoCompra {
   fornecedores: { id: number; nome: string; custo: string | null; principal: boolean }[];
 }
 
+export interface ClienteResumo {
+  id: number;
+  nome: string;
+  email: string; // mascarado
+  cpf: string; // mascarado
+  pedidos: number;
+  total_gasto: string;
+  ultimo_pedido: string | null;
+  recorrente: boolean;
+}
+
+export interface PerfilCliente {
+  id: number;
+  nome: string;
+  recorrente: boolean;
+  cliente_desde: string;
+  email_confirmado: boolean;
+  aceita_ofertas: boolean;
+  pedido_em_andamento: boolean;
+  contato: { email: string; telefone: string; cpf: string; enderecos: string[] };
+  resumo: {
+    pedidos: number;
+    total_gasto: string;
+    cancelados: number;
+    itens_no_carrinho: number;
+    pagamentos_recusados: number;
+    cupons_usados: number;
+  };
+  pedidos: { id: number; data: string; status: string; total: string }[];
+  avaliacoes: { produto: string; nota: number; status: string; data: string }[];
+}
+
+export interface IndicadoresClientes {
+  total: number;
+  novos: number;
+  recorrentes: number;
+  regra_recorrente: { pedidos_minimos: number; dias: number };
+  dias: number;
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;

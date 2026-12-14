@@ -37,6 +37,8 @@ def validar(codigo, user, subtotal, travar=False):
     # Mesma mensagem para "não existe" e "desativado": não revela cupons internos
     if cupom is None or not cupom.is_active:
         raise CupomInvalido("Cupom inválido.")
+    if cupom.customer_id and (user is None or cupom.customer_id != user.pk):
+        raise CupomInvalido("Cupom inválido.")  # cupom exclusivo de outro cliente
     if cupom.start_date and agora < cupom.start_date:
         raise CupomInvalido("Este cupom ainda não está valendo.")
     if cupom.end_date and agora > cupom.end_date:

@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { Estrelas } from '../components/Avaliacoes';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
+import Clientes from './gestao/Clientes';
 import Compras from './gestao/Compras';
 import Financeiro from './gestao/Financeiro';
 import {
@@ -24,7 +25,7 @@ import {
 } from '../services/api';
 import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -39,7 +40,7 @@ export default function Painel() {
   // Abas do ERP aparecem só para quem tem o módulo liberado (dono: todos; funcionário: os do cargo)
   const modulos = user.erp_modules ?? [];
   const abasVisiveis = (
-    ['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'financeiro', 'compras', 'loja', 'configuracoes'] as Aba[]
+    ['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'clientes', 'financeiro', 'compras', 'loja', 'configuracoes'] as Aba[]
   ).filter((a) => !MODULO_DA_ABA[a] || modulos.includes(MODULO_DA_ABA[a] as string));
 
   return (
@@ -59,6 +60,7 @@ export default function Painel() {
       {aba === 'cupons' && <AbaCupons />}
       {aba === 'financeiro' && <Financeiro />}
       {aba === 'compras' && <Compras />}
+      {aba === 'clientes' && <Clientes />}
       {aba === 'avaliacoes' && <AbaAvaliacoes />}
       {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
@@ -67,7 +69,7 @@ export default function Painel() {
 }
 
 // Abas que pertencem a um módulo do ERP (as demais são da equipe em geral)
-const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro', compras: 'compras' };
+const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro', compras: 'compras', clientes: 'clientes' };
 
 const ROTULO_ABA: Record<Aba, string> = {
   resumo: 'Resumo',
@@ -77,6 +79,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   cupons: 'Cupons',
   financeiro: 'Financeiro',
   compras: 'Compras',
+  clientes: 'Clientes',
   avaliacoes: 'Avaliações',
   loja: 'Dados da loja',
   configuracoes: 'Configurações',

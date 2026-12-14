@@ -62,9 +62,9 @@ TENANT_APPS = [
     'apps.modules.finance',  # ERP: financeiro (lançamentos, contas a pagar, fluxo de caixa)
     'apps.modules.suppliers',  # ERP: fornecedores
     'apps.modules.purchases',  # ERP: solicitações de compra (entram no estoque e no financeiro)
+    'apps.modules.crm',  # ERP: clientes (recorrentes, histórico, CPF mascarado)
 
     # Fora do MVP
-    # 'apps.modules.crm',
     # 'apps.modules.fidelity',
     # 'apps.modules.production',
 ]
