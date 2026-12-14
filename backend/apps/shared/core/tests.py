@@ -24,3 +24,4 @@ class EmailEmSegundoPlanoTests(LojaTestCase):
             thread.join(timeout=5)
         self.assertEqual(mail.outbox[0].subject, "Assunto")
         self.assertIn("<", mail.outbox[0].from_email)  # "Nome da loja <remetente>"
+

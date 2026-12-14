@@ -3,7 +3,7 @@
 from decouple import Csv, config
 
 from .base import *  # noqa: F401,F403
-from .base import EMAIL_HOST, MIDDLEWARE, STORAGES
+from .base import EMAIL_HOST, MIDDLEWARE, SPECTACULAR_SETTINGS, STORAGES
 
 DEBUG = False
 
@@ -100,3 +100,11 @@ if EMAIL_BACKEND.endswith("console.EmailBackend"):
 
 # Envia e-mails em segundo plano (não trava a requisição se o SMTP estiver lento)
 EMAIL_EM_SEGUNDO_PLANO = True
+
+# Documentação interativa da API (/api/v1/docs/): em produção, só para quem está logado no
+# /admin/ como equipe (is_staff). O mapa completo da API não precisa ficar público.
+SPECTACULAR_SETTINGS = {
+    **SPECTACULAR_SETTINGS,
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
+    "SERVE_AUTHENTICATION": ["rest_framework.authentication.SessionAuthentication"],
+}
