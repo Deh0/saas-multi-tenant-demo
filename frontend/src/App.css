@@ -189,3 +189,16 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .senha-provisoria { background: #eef6ee; border: 1px solid #b9d9bc; border-radius: var(--raio); padding: 0.8rem 1rem; margin-bottom: 1rem; }
 .senha-provisoria code { font-size: 1.1rem; letter-spacing: 0.08em; background: #fff; padding: 0.1rem 0.4rem; border-radius: 4px; }
 .cargo-topo { font-size: 0.8rem; color: var(--cor-suave); }
+
+/* Meta de vendas: barra de progresso (o trilho é um tom claro da mesma cor) */
+.meta-vendas { background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.8rem 1rem; margin-bottom: 1.5rem; }
+.meta-texto { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; font-size: 0.9rem; }
+.meta-texto span { color: var(--cor-suave); }
+.meta-trilho { height: 8px; border-radius: 999px; background: #dbe6f1; overflow: hidden; }
+.meta-preenchido { height: 100%; border-radius: 999px; background: var(--cor-primaria); }
+.meta-form { display: flex; align-items: flex-end; gap: 0.5rem; }
+.notificacoes { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.notificacoes li { display: flex; justify-content: space-between; gap: 1rem; background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.7rem 0.9rem; }
+.notificacoes li.nao-lida { border-left: 4px solid var(--cor-primaria); }
+.notificacoes li.lida { opacity: 0.75; }
+.notificacoes p { margin: 0.2rem 0; }

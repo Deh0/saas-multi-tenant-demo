@@ -35,6 +35,34 @@ def limpar_tokens_e_auditoria():
     return {"tokens": tokens, "auditoria": auditoria}
 
 
+def avisos_internos():
+    """Notificações do dia para a equipe: contas vencendo e compras sem resposta."""
+    from apps.modules.finance import services as financeiro
+    from apps.modules.notifications.services import limpar_antigas, notificar_equipe
+    from apps.modules.purchases import services as compras
+
+    total = 0
+    for conta in financeiro.contas_proximas(dias=3):
+        situacao = "VENCIDA" if conta.status == "overdue" else "vence"
+        total += notificar_equipe(
+            "conta_vencendo",
+            f"Conta {situacao} em {conta.due_date:%d/%m}: {conta.description}",
+            f"Valor: R$ {conta.amount}",
+            modulo="financeiro",
+            evitar_repetir_horas=20,
+        )
+    for compra in compras.pendentes_ha_mais_de(24):
+        total += notificar_equipe(
+            "compra_pendente",
+            f"Compra #{compra.id} sem resposta de {compra.supplier.name}",
+            "Atualize o status quando o fornecedor confirmar.",
+            modulo="compras",
+            evitar_repetir_horas=20,
+        )
+    limpar_antigas()
+    return total
+
+
 def manutencao_da_loja():
     from apps.modules.orders import notificacoes
     from apps.modules.orders import services as pedidos
@@ -42,6 +70,7 @@ def manutencao_da_loja():
 
     resultado = {"pedidos_expirados": pedidos.expirar_pedidos_nao_pagos()}
     resultado["lembretes_de_carrinho"] = notificacoes.lembrar_carrinhos_abandonados()
+    resultado["avisos_internos"] = avisos_internos()
     limite = timezone.now() - timedelta(days=settings.CARRINHO_RETENCAO_DIAS)
     parados = Cart.objects.com_ultima_atividade().filter(ultima_atividade__lt=limite).values_list("pk", flat=True)
     resultado["carrinhos"], _ = Cart.objects.filter(pk__in=list(parados)).delete()

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { nomeDaLoja, useLoja } from '../contexts/LojaContext';
 import BarreiraDeErro from './BarreiraDeErro';
+import Sininho from './Sininho';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -36,6 +37,7 @@ export default function Layout() {
           {user && <NavLink to="/pedidos">Meus pedidos</NavLink>}
           {user && <NavLink to="/minha-conta">Minha conta</NavLink>}
           {user?.is_tenant_staff && <NavLink to="/painel">Painel da loja</NavLink>}
+          {user?.is_tenant_staff && <Sininho />}
           <NavLink to="/carrinho">Carrinho{quantidadeTotal > 0 && <span className="contador">{quantidadeTotal}</span>}</NavLink>
           {user ? (
             <button type="button" className="link" onClick={sair}>

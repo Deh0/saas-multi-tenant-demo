@@ -49,8 +49,20 @@ export interface Coupon {
   is_active: boolean;
 }
 
+export interface Notificacao {
+  id: number;
+  kind: string;
+  title: string;
+  message: string;
+  link: string;
+  lida: boolean;
+  created_at: string;
+}
+
 export interface SalesSummary {
   dias: number;
+  meta_do_mes: { meta: string; vendido: string; percentual: number } | null;
+  parados: { dias: number; produtos: { produto: string; disponivel: number }[] };
   receita: string;
   receita_anterior: string;
   pedidos: number;

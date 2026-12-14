@@ -84,3 +84,18 @@ class Lancamento(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} {self.amount} - {self.description}"
+
+
+class MetaDeVendas(models.Model):
+    """Meta de faturamento do mês (RF045). `month` é sempre o dia 1º do mês."""
+
+    month = models.DateField(_("Mês"), unique=True)
+    amount = models.DecimalField(_("Meta (R$)"), max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
+
+    class Meta:
+        verbose_name = _("Meta de vendas")
+        verbose_name_plural = _("Metas de vendas")
+        ordering = ["-month"]
+
+    def __str__(self):
+        return f"{self.month:%m/%Y}: R$ {self.amount}"

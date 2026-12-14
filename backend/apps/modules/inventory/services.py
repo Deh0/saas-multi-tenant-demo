@@ -134,6 +134,7 @@ def _avisar_se_atingiu_minimo(stock, disponivel_antes):
             f'O produto "{nome}" chegou ao estoque mínimo.\n\n'
             f"Disponível agora: {agora} (mínimo configurado: {stock.minimum_quantity}).\n"
             "Registre a entrada de mercadoria no painel da loja quando repor.\n",
+            tipo="estoque_baixo",
         )
 
 

@@ -53,3 +53,26 @@ class ResumoDeVendasTests(LojaTestCase):
 
     def test_so_a_equipe(self):
         self.assertEqual(self.cliente_api(self.cliente).get(URL).status_code, 403)
+
+
+class MetaEParadosTests(LojaTestCase):
+    def test_meta_do_mes_e_produto_parado(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.modules.catalog.models import Product
+        from apps.modules.inventory import services as estoque
+
+        api = self.cliente_api(self.dono)
+        self.assertIsNone(api.get(URL).data["meta_do_mes"])
+        self.assertEqual(api.put("/api/v1/finance/goal/", {"amount": "1000"}).status_code, 200)
+        Order.objects.create(user=self.cliente, subtotal_price=250, total_price=250, status="payment_confirmed")
+
+        meta = api.get(URL).data["meta_do_mes"]
+        self.assertEqual((meta["vendido"], meta["percentual"]), ("250.00", 25.0))
+
+        parado = Product.objects.create(name="Vaso antigo", sku="V", slug="vaso", price=80)
+        estoque.movimentar(estoque.variacao_padrao(parado), "entry", 4)
+        Product.objects.filter(pk=parado.pk).update(created_at=timezone.now() - timedelta(days=120))
+        self.assertEqual(api.get(URL).data["parados"]["produtos"], [{"produto": "Vaso antigo", "disponivel": 4}])

@@ -10,6 +10,7 @@ GET             /api/v1/finance/export/?start=&end=      planilha CSV do períod
 """
 
 import calendar
+from decimal import Decimal, InvalidOperation
 
 from django.http import HttpResponse
 from django.utils import timezone
@@ -20,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.modules.finance import services
-from apps.modules.finance.models import CategoriaFinanceira, Lancamento
+from apps.modules.finance.models import CategoriaFinanceira, Lancamento, MetaDeVendas
 from apps.shared.core.csv import celula_dinheiro, celula_texto, planilha_csv
 from apps.shared.core.permissions import ModuloERP
 from apps.shared.users.auditoria import registrar
@@ -212,3 +213,30 @@ class ExportarView(APIView):
         resposta = HttpResponse(conteudo, content_type="text/csv; charset=utf-8")
         resposta["Content-Disposition"] = f'attachment; filename="financeiro-{inicio}-a-{fim}.csv"'
         return resposta
+
+
+class MetaView(APIView):
+    """GET/PUT /api/v1/finance/goal/?month=2026-12 {amount}: meta de vendas do mês (RF045)."""
+
+    permission_classes = [Financeiro]
+
+    def _mes(self, request):
+        texto = request.query_params.get("month") or request.data.get("month") or ""
+        data = parse_date(f"{texto}-01") if len(texto) == 7 else None
+        return (data or timezone.localdate()).replace(day=1)
+
+    def get(self, request):
+        meta = MetaDeVendas.objects.filter(month=self._mes(request)).first()
+        return Response({"month": self._mes(request).isoformat()[:7], "amount": str(meta.amount) if meta else None})
+
+    def put(self, request):
+        try:
+            valor = Decimal(str(request.data.get("amount")))
+            if valor <= 0:
+                raise ValueError
+        except (ValueError, InvalidOperation):
+            return Response({"amount": ["Informe um valor maior que zero."]}, status=400)
+        mes = self._mes(request)
+        MetaDeVendas.objects.update_or_create(month=mes, defaults={"amount": valor})
+        registrar(request, AuditLog.FINANCEIRO, operacao="meta", mes=mes.isoformat()[:7], valor=str(valor))
+        return Response({"month": mes.isoformat()[:7], "amount": str(valor)})

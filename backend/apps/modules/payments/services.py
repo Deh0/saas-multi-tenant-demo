@@ -152,6 +152,7 @@ def aplicar_status(tenant, payment, resposta):
             "Verifique se ainda há estoque e combine com o cliente: entregar o pedido ou reembolsar "
             "o valor pelo painel do Mercado Pago.\n"
             f"Cliente: {order.user.get_full_name()} <{order.user.email}>\n",
+            tipo="pagamento_cancelado",
         )
     if payment.status == APROVADO and order.status == pedidos.AGUARDANDO_PAGAMENTO:
         order = pedidos.marcar_como_pago(order)

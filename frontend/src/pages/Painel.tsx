@@ -1066,6 +1066,20 @@ function AbaResumo() {
         <Indicador rotulo="Aguardando pagamento" valor={resumo.aguardando_pagamento.toLocaleString('pt-BR')} />
       </div>
 
+      {resumo.meta_do_mes && (
+        <section className="meta-vendas" aria-label="Meta de vendas do mês">
+          <div className="meta-texto">
+            <strong>Meta do mês: {resumo.meta_do_mes.percentual.toLocaleString('pt-BR')}%</strong>
+            <span>
+              {formatarPreco(resumo.meta_do_mes.vendido)} de {formatarPreco(resumo.meta_do_mes.meta)}
+            </span>
+          </div>
+          <div className="meta-trilho" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(resumo.meta_do_mes.percentual, 100)}>
+            <div className="meta-preenchido" style={{ width: `${Math.min(resumo.meta_do_mes.percentual, 100)}%` }} />
+          </div>
+        </section>
+      )}
+
       <div className="resumo-tabelas">
         <section>
           <h2>Mais vendidos</h2>
@@ -1111,6 +1125,29 @@ function AbaResumo() {
                     <td>{e.produto}</td>
                     <td className="numero">{e.disponivel}</td>
                     <td className="numero">{e.minimo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <section>
+          <h2>Parados há {resumo.parados.dias} dias</h2>
+          {resumo.parados.produtos.length === 0 ? (
+            <p>Nenhum produto parado com estoque.</p>
+          ) : (
+            <table className="tabela">
+              <thead>
+                <tr>
+                  <th>Produto (sem vendas no período)</th>
+                  <th className="numero">Em estoque</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumo.parados.produtos.map((p) => (
+                  <tr key={p.produto}>
+                    <td>{p.produto}</td>
+                    <td className="numero">{p.disponivel}</td>
                   </tr>
                 ))}
               </tbody>

@@ -79,11 +79,15 @@ def emails_da_equipe(tenant=None):
     return sorted(emails)
 
 
-def avisar_equipe(assunto, texto, tenant=None):
-    """Envia um aviso para a equipe da loja (depois do commit da transação atual)."""
+def avisar_equipe(assunto, texto, tenant=None, tipo="geral", link="/painel"):
+    """Avisa a equipe da loja: notificação no painel (RF078) + e-mail (depois do commit)."""
     from django.db import transaction
 
+    from apps.modules.notifications.services import notificar_equipe
+
     tenant = tenant or loja_atual()
+    # A notificação é gravada na mesma transação: se a operação for desfeita, ela também é
+    notificar_equipe(tipo, assunto, texto, link)
 
     def enviar():
         for email in emails_da_equipe(tenant):

@@ -13,6 +13,7 @@ import {
   Cargo,
   CategoriaFinanceira,
   Funcionario,
+  Notificacao,
   ClienteResumo,
   IndicadoresClientes,
   PerfilCliente,
@@ -263,6 +264,12 @@ export const financeApi = {
   excluir: (id: number) => del<void>(`/api/v1/finance/entries/${id}/`),
   fluxo: (start: string, end: string) => request<FluxoDeCaixa>(`/api/v1/finance/cashflow/${query({ start, end })}`),
   proximas: () => request<Lancamento[]>('/api/v1/finance/upcoming/'),
+  meta: (mes: string) => request<{ month: string; amount: string | null }>(`/api/v1/finance/goal/?month=${mes}`),
+  definirMeta: (mes: string, amount: string) =>
+    request<{ month: string; amount: string }>('/api/v1/finance/goal/', {
+      method: 'PUT',
+      body: JSON.stringify({ month: mes, amount }),
+    }),
   exportar: (start: string, end: string) =>
     baixarArquivo(`/api/v1/finance/export/${query({ start, end })}`, `financeiro-${start}-a-${end}.csv`),
 };
@@ -313,6 +320,16 @@ export const staffApi = {
   novaSenha: (id: number) => post<{ senha_provisoria: string }>(`/api/v1/staff/employees/${id}/reset-password/`),
   indicadores: (dias: number) =>
     request<{ ativos: number; desativados: number; novos: number; dias: number }>(`/api/v1/staff/indicators/?days=${dias}`),
+};
+
+// ------------------------------------------------------------------ ERP: notificações internas
+export const notificationsApi = {
+  listar: (soNaoLidas = false) => request<Paginated<Notificacao>>(`/api/v1/notifications/${soNaoLidas ? '?unread=1' : ''}`),
+  contar: () => request<{ unread: number }>('/api/v1/notifications/count/'),
+  ler: (id: number) => post<Notificacao>(`/api/v1/notifications/${id}/read/`),
+  naoLida: (id: number) => post<Notificacao>(`/api/v1/notifications/${id}/unread/`),
+  lerTodas: () => post<{ marcadas: number }>('/api/v1/notifications/read-all/'),
+  excluir: (id: number) => del<void>(`/api/v1/notifications/${id}/`),
 };
 
 export const couponsApi = {

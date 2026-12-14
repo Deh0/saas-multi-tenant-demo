@@ -264,6 +264,14 @@ def marcar_como_pago(order, user=None):
     order.status = PAGO
     order.save(update_fields=["status", "updated_at"])
     financeiro.registrar_venda(order)  # a venda entra no caixa na mesma transação
+    from apps.modules.notifications.services import notificar_equipe
+
+    notificar_equipe(
+        "novo_pedido",
+        f"Novo pedido pago: #{order.id}",
+        f"{order.user.get_full_name()} · R$ {order.total_price}",
+        link="/painel",
+    )
     _registrar_historico(order, PAGO, user)
     return order
 
@@ -356,6 +364,8 @@ def resumo_de_vendas(dias=30):
     )
     return {
         "dias": dias,
+        "meta_do_mes": _meta_do_mes(),
+        "parados": _produtos_parados(),
         "receita": str(receita),
         "receita_anterior": str(receita_anterior),
         "pedidos": pedidos,
@@ -405,3 +415,43 @@ def cancelar_pedido_pago(order, user=None, devolver_ao_estoque=True):
     financeiro.registrar_estorno(order)  # o valor devolvido sai do caixa
     _registrar_historico(order, CANCELADO, user)
     return order
+
+
+def _meta_do_mes():
+    """RF045: progresso da meta de vendas do mês corrente (None se a loja não definiu meta)."""
+    from django.db.models import Sum
+
+    from apps.modules.finance.models import MetaDeVendas
+
+    hoje = timezone.localdate()
+    meta = MetaDeVendas.objects.filter(month=hoje.replace(day=1)).first()
+    if meta is None:
+        return None
+    vendido = Order.objects.filter(
+        status__in=STATUS_VENDIDOS, created_at__date__gte=hoje.replace(day=1), created_at__date__lte=hoje
+    ).aggregate(t=Sum("total_price"))["t"] or Decimal("0.00")
+    return {
+        "meta": str(meta.amount),
+        "vendido": str(vendido),
+        "percentual": round(float(vendido / meta.amount * 100), 1),
+    }
+
+
+def _produtos_parados(dias=60, limite=10):
+    """RF047/RF058: produtos ativos COM estoque e SEM venda nos últimos `dias`."""
+    from django.db.models import F, Sum
+
+    from apps.modules.catalog.models import Product
+
+    desde = timezone.now() - timedelta(days=dias)
+    vendidos = OrderItem.objects.filter(order__status__in=STATUS_VENDIDOS, order__created_at__gte=desde).values_list(
+        "product_variant__product_id", flat=True
+    )
+    parados = (
+        Product.objects.filter(status="active", created_at__lt=desde)
+        .exclude(pk__in=vendidos)
+        .annotate(disponivel=Sum(F("variants__stock__quantity") - F("variants__stock__reserved_quantity")))
+        .filter(disponivel__gt=0)
+        .order_by("-disponivel")[:limite]
+    )
+    return {"dias": dias, "produtos": [{"produto": p.name, "disponivel": p.disponivel} for p in parados]}

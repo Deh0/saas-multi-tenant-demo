@@ -30,6 +30,7 @@ export default function Financeiro() {
   const [proximas, setProximas] = useState<Lancamento[]>([]);
   const [categorias, setCategorias] = useState<CategoriaFinanceira[]>([]);
   const [novo, setNovo] = useState(NOVO);
+  const [meta, setMeta] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const { inicio, fim } = limitesDoMes(mes);
@@ -40,8 +41,10 @@ export default function Financeiro() {
       financeApi.lancamentos({ start: inicio, end: fim }),
       financeApi.proximas(),
       financeApi.categorias(),
+      financeApi.meta(mes),
     ])
-      .then(([f, l, p, c]) => {
+      .then(([f, l, p, c, m]) => {
+        setMeta(m.amount ?? '');
         setFluxo(f);
         setLancamentos(l.results);
         setProximas(p);
@@ -87,6 +90,21 @@ export default function Financeiro() {
           Mês
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} />
         </label>
+        <form
+          className="meta-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            executar(() => financeApi.definirMeta(mes, meta), 'Meta de vendas salva (aparece no Resumo).');
+          }}
+        >
+          <label className="periodo">
+            Meta de vendas do mês (R$)
+            <input type="number" min="0.01" step="0.01" value={meta} onChange={(e) => setMeta(e.target.value)} />
+          </label>
+          <button type="submit" className="secundario" disabled={!meta}>
+            Salvar meta
+          </button>
+        </form>
         <button type="button" className="secundario" onClick={() => financeApi.exportar(inicio, fim).catch((e) => setErro(e.message))}>
           Baixar relatório (CSV)
         </button>

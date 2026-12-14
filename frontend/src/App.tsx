@@ -13,6 +13,7 @@ import EsqueciSenha from './pages/EsqueciSenha';
 import Login from './pages/Login';
 import MinhaConta from './pages/MinhaConta';
 import MeusPedidos from './pages/MeusPedidos';
+import Notificacoes from './pages/Notificacoes';
 import Pagamento from './pages/Pagamento';
 import PrimeiroAcesso from './pages/PrimeiroAcesso';
 import Privacidade from './pages/Privacidade';
@@ -43,6 +44,7 @@ export default function App() {
                 <Route path="painel" element={<Painel />} />
                 <Route path="minha-conta" element={<MinhaConta />} />
                 <Route path="primeiro-acesso" element={<PrimeiroAcesso />} />
+                <Route path="notificacoes" element={<Notificacoes />} />
                 <Route path="termos" element={<Termos />} />
                 <Route path="privacidade" element={<Privacidade />} />
                 <Route path="*" element={<p>Página não encontrada.</p>} />

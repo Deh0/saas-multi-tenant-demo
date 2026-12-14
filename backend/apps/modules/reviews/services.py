@@ -27,7 +27,7 @@ def avaliar(user, product, rating, title="", comment=""):
     pedido = pedido_que_comprova(user, product)
     if pedido is None:
         raise AvaliacaoNaoPermitida("Você pode avaliar este produto depois de recebê-lo.")
-    review, _ = Review.objects.update_or_create(
+    review, criada = Review.objects.update_or_create(
         user=user,
         product=product,
         defaults={
@@ -39,6 +39,16 @@ def avaliar(user, product, rating, title="", comment=""):
             "store_reply": "",
         },
     )
+    if rating <= 2:
+        # RF077.2: avaliação negativa é chance de resolver o problema antes que ele cresça
+        from apps.shared.core.emails import avisar_equipe
+
+        avisar_equipe(
+            f"Avaliação negativa ({rating}★): {product.name}",
+            f"{user.get_full_name()} avaliou com {rating} estrela(s).\n\n{title}\n{comment}\n\n"
+            "Ela está aguardando moderação: responda publicamente mostrando como a loja vai resolver.",
+            tipo="avaliacao_negativa",
+        )
     return review
 
 
