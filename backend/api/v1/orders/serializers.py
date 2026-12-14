@@ -109,6 +109,11 @@ class AddressInputSerializer(serializers.Serializer):
 class CheckoutSerializer(serializers.Serializer):
     address = AddressInputSerializer(required=False)
     shipping_service = serializers.IntegerField(required=False)
+    coupon = serializers.CharField(max_length=50, required=False, allow_blank=True)
+
+
+class CouponPreviewSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=50)
 
 
 class ShippingQuoteSerializer(serializers.Serializer):
@@ -161,6 +166,7 @@ class OrderSerializer(serializers.ModelSerializer):
     shipping = serializers.SerializerMethodField()
     payments = PaymentSerializer(many=True, read_only=True)
     invoice = serializers.SerializerMethodField()
+    coupon_code = serializers.CharField(source="coupon.code", read_only=True, default=None)
 
     class Meta:
         model = Order
@@ -171,6 +177,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "subtotal_price",
             "freight_value",
             "discount_value",
+            "coupon_code",
             "total_price",
             "items",
             "history",

@@ -11,6 +11,8 @@ import {
   Cart,
   Category,
   CheckoutConfig,
+  Coupon,
+  CouponPreview,
   Invoice,
   Order,
   Paginated,
@@ -196,6 +198,12 @@ export const storeApi = {
   update: (dados: Partial<StoreInfo>) => patch<StoreInfo>('/api/v1/store/', dados),
 };
 
+export const couponsApi = {
+  list: () => request<Paginated<Coupon>>('/api/v1/coupons/'),
+  create: (dados: Partial<Coupon>) => post<Coupon>('/api/v1/coupons/', dados),
+  update: (id: number, dados: Partial<Coupon>) => patch<Coupon>(`/api/v1/coupons/${id}/`, dados),
+};
+
 export const catalogApi = {
   products: (params: { search?: string; category?: number | string; page?: number } = {}) =>
     request<Paginated<Product>>(`/api/v1/catalog/products/${query(params)}`),
@@ -218,7 +226,8 @@ export const cartApi = {
   update: (itemId: number, quantity: number) => patch<Cart>(`/api/v1/orders/cart/items/${itemId}/`, { quantity }),
   remove: (itemId: number) => del<Cart>(`/api/v1/orders/cart/items/${itemId}/`),
   quote: (cep: string) => post<ShippingOption[]>('/api/v1/orders/cart/shipping-quote/', { cep }),
-  checkout: (dados: { address?: Address; shipping_service?: number } = {}) =>
+  previewCoupon: (code: string) => post<CouponPreview>('/api/v1/orders/cart/coupon/', { code }),
+  checkout: (dados: { address?: Address; shipping_service?: number; coupon?: string } = {}) =>
     post<Order>('/api/v1/orders/cart/checkout/', dados),
 };
 

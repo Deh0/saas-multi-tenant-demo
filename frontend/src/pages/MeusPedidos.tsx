@@ -65,6 +65,12 @@ export default function MeusPedidos() {
             )}
             <footer>
               <span>
+                {Number(pedido.discount_value) > 0 && (
+                  <>
+                    Desconto{pedido.coupon_code && ` (${pedido.coupon_code})`}: − {formatarPreco(pedido.discount_value)}
+                    {' · '}
+                  </>
+                )}
                 Total: <strong>{formatarPreco(pedido.total_price)}</strong>
               </span>
               <span className="acoes">

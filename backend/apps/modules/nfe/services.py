@@ -73,6 +73,8 @@ def montar_nota(config, order):
     mesmo_estado = endereco.state.upper() == config.state.upper()
     cfop = config.cfop_internal if mesmo_estado else config.cfop_interstate
     frete_por_item = _ratear(order.freight_value, [i.subtotal for i in itens])
+    # Desconto do cupom: a SEFAZ exige que a soma dos descontos dos itens seja igual ao total
+    desconto_por_item = _ratear(order.discount_value, [i.subtotal for i in itens])
     user = order.user
 
     return {
@@ -117,12 +119,13 @@ def montar_nota(config, order):
                 "valor_unitario_tributavel": str(item.unit_price),
                 "valor_bruto": str(item.subtotal),
                 "valor_frete": str(frete) if frete else None,
+                "valor_desconto": str(desconto) if desconto else None,
                 "icms_origem": 0,  # 0 = nacional
                 "icms_situacao_tributaria": config.icms_csosn,
                 "pis_situacao_tributaria": config.pis_cofins_cst,
                 "cofins_situacao_tributaria": config.pis_cofins_cst,
             }
-            for numero, (item, frete) in enumerate(zip(itens, frete_por_item), start=1)
+            for numero, (item, frete, desconto) in enumerate(zip(itens, frete_por_item, desconto_por_item), start=1)
         ],
     }
 

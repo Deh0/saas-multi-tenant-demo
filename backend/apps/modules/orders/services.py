@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.modules.coupons import services as cupons
 from apps.modules.inventory import services as estoque
 from apps.modules.shipping import services as frete
 from apps.modules.shipping.models import Shipping
@@ -124,11 +125,12 @@ def cotar_frete(tenant, user, cep):
 
 
 @transaction.atomic
-def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
+def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None, cupom=None):
     """Transforma o carrinho em pedido e reserva o estoque.
 
     endereco: dict com cep, street, number, complement, district, city, state.
     servico_frete: ID do serviço escolhido na cotação (obrigatório se a loja usa o Melhor Envio).
+    cupom: código do cupom de desconto (opcional). O desconto é calculado aqui, no servidor.
 
     Tudo acontece em uma transação: se algum produto não tiver estoque, nada é
     gravado (nem o pedido, nem as reservas dos outros itens).
@@ -159,7 +161,17 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
             raise RegraDeNegocio(str(erro)) from erro
 
     valor_frete = Decimal(opcao_frete["price"]) if opcao_frete else Decimal("0.00")
-    desconto = Decimal("0.00")  # cupons ficam para depois
+    desconto = Decimal("0.00")
+    cupom_valido = None
+    if cupom:
+        try:
+            # travar=True: o cupom fica bloqueado até o fim da transação (limite de usos seguro)
+            cupom_valido = cupons.validar(cupom, user, subtotal, travar=True)
+        except cupons.CupomInvalido as erro:
+            raise RegraDeNegocio(str(erro)) from erro
+        # Frete grátis: o cliente não paga o frete, mas a loja continua pagando a etiqueta
+        # (Shipping.price guarda o custo real). Assim a NF-e sai sem frete, e não com "desconto".
+        desconto, valor_frete = cupons.calcular(cupom_valido, subtotal, valor_frete)
     order = Order.objects.create(
         user=user,
         # Cópia do endereço no momento da compra: é o registro válido da entrega,
@@ -170,14 +182,17 @@ def finalizar_compra(user, tenant=None, endereco=None, servico_frete=None):
         freight_value=valor_frete,
         discount_value=desconto,
         total_price=subtotal + valor_frete - desconto,
+        coupon=cupom_valido,
     )
+    if cupom_valido:
+        cupons.registrar_uso(cupom_valido, user, order, desconto)
     if opcao_frete:
         Shipping.objects.create(
             order=order,
             shipping_method=f"{opcao_frete['company']} {opcao_frete['name']}".strip(),
             carrier=opcao_frete["company"],
             service_id=opcao_frete["id"],
-            price=valor_frete,
+            price=Decimal(opcao_frete["price"]),  # custo real do envio (mesmo com frete grátis)
             delivery_days=opcao_frete["delivery_days"],
         )
 
@@ -230,6 +245,7 @@ def cancelar_pedido(order, user=None):
         )
     order.status = CANCELADO
     order.save(update_fields=["status", "updated_at"])
+    cupons.liberar_uso(order)  # o cliente pode usar o cupom de novo
     _registrar_historico(order, CANCELADO, user)
     return order
 

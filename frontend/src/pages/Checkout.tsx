@@ -5,7 +5,7 @@ import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { buscarCep, cartApi, formatarPreco, paymentsApi } from '../services/api';
-import { Address, CheckoutConfig, ShippingOption } from '../types';
+import { Address, CheckoutConfig, CouponPreview, ShippingOption } from '../types';
 
 const ENDERECO_VAZIO: Address = { cep: '', street: '', number: '', complement: '', district: '', city: '', state: '' };
 
@@ -20,6 +20,10 @@ export default function Checkout() {
   const [escolhida, setEscolhida] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // Cupom: o servidor confere e calcula o desconto; aqui é só a prévia para o cliente
+  const [codigoCupom, setCodigoCupom] = useState('');
+  const [cupom, setCupom] = useState<CouponPreview | null>(null);
+  const [erroCupom, setErroCupom] = useState<string | null>(null);
   // Depois de criar o pedido, o carrinho fica vazio. Guardamos o ID para ir ao pagamento
   // em vez de cair na regra "carrinho vazio -> volta para o carrinho".
   const [pedidoCriado, setPedidoCriado] = useState<number | null>(null);
@@ -63,7 +67,19 @@ export default function Checkout() {
 
   const opcao = opcoes.find((o) => o.id === escolhida);
   const subtotal = Number(cart?.total ?? 0);
-  const total = subtotal + Number(opcao?.price ?? 0);
+  const desconto = Number(cupom?.discount ?? 0);
+  const frete = cupom?.free_shipping ? 0 : Number(opcao?.price ?? 0);
+  const total = subtotal + frete - desconto;
+
+  const aplicarCupom = async () => {
+    setErroCupom(null);
+    try {
+      setCupom(await cartApi.previewCoupon(codigoCupom));
+    } catch (e) {
+      setCupom(null);
+      setErroCupom((e as Error).message);
+    }
+  };
 
   const continuar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -77,6 +93,7 @@ export default function Checkout() {
       const pedido = await cartApi.checkout({
         address: endereco,
         shipping_service: escolhida ?? undefined,
+        coupon: cupom?.code,
       });
       setPedidoCriado(pedido.id);
       recarregar().catch(() => undefined); // o servidor já criou um carrinho novo e vazio
@@ -153,11 +170,48 @@ export default function Checkout() {
           </div>
         )}
 
+        <div className="caixa">
+          <h2>Cupom de desconto</h2>
+          {cupom ? (
+            <p>
+              <strong>{cupom.code}</strong> aplicado{cupom.description && ` — ${cupom.description}`}.{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setCupom(null);
+                  setCodigoCupom('');
+                }}
+              >
+                Remover
+              </button>
+            </p>
+          ) : (
+            <div className="linha-campos">
+              <label className="largo">
+                Código
+                <input value={codigoCupom} onChange={(e) => setCodigoCupom(e.target.value.toUpperCase())} />
+              </label>
+              <button type="button" className="secundario" onClick={aplicarCupom} disabled={!codigoCupom.trim()}>
+                Aplicar
+              </button>
+            </div>
+          )}
+          <Mensagem texto={erroCupom} />
+        </div>
+
         <Mensagem texto={erro} />
 
         <div className="caixa resumo-pedido">
           <span>Produtos: {formatarPreco(subtotal)}</span>
-          {opcao && <span>Frete: {formatarPreco(opcao.price)}</span>}
+          {opcao && (
+            <span>
+              Frete: {cupom?.free_shipping ? <>
+                <s>{formatarPreco(opcao.price)}</s> grátis
+              </> : formatarPreco(opcao.price)}
+            </span>
+          )}
+          {desconto > 0 && <span>Desconto: − {formatarPreco(desconto)}</span>}
           <strong>Total: {formatarPreco(total)}</strong>
           <button type="submit" disabled={ocupado}>
             {ocupado ? 'Criando pedido...' : 'Continuar para o pagamento'}

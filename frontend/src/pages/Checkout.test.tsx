@@ -50,6 +50,13 @@ test('checkout calcula o frete e cria o pedido com o serviço escolhido', async 
       { id: 1, name: 'PAC', company: 'Correios', price: '22.50', delivery_days: 7 },
       { id: 2, name: 'SEDEX', company: 'Correios', price: '41.90', delivery_days: 2 },
     ],
+    'POST /api/v1/orders/cart/coupon/': {
+      code: 'BEMVINDO',
+      description: '10% de boas-vindas',
+      discount_type: 'percentage',
+      discount: '6.00',
+      free_shipping: false,
+    },
     'POST /api/v1/orders/cart/checkout/': { id: 42 },
     '/api/v1/payments/orders/42/status/': {
       id: 42,
@@ -79,12 +86,23 @@ test('checkout calcula o frete e cria o pedido com o serviço escolhido', async 
   await userEvent.click(screen.getByRole('radio', { name: /SEDEX/ }));
   expect(screen.getByText(/Total: R\$\s?101,90/)).toBeInTheDocument();
 
+  // Cupom: a prévia vem do servidor e o total já mostra o desconto
+  await userEvent.type(screen.getByLabelText('Código'), 'bemvindo');
+  await userEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  expect(await screen.findByText(/Total: R\$\s?95,90/)).toBeInTheDocument();
+
   await userEvent.click(screen.getByRole('button', { name: 'Continuar para o pagamento' }));
 
   // Depois de criar o pedido, vai para a tela de pagamento
   expect(await screen.findByText('Pagamento do pedido #42')).toBeInTheDocument();
   const checkout = chamadas.find((c) => c.url === '/api/v1/orders/cart/checkout/');
-  expect(checkout?.corpo).toMatchObject({ shipping_service: 2, address: { cep: '20040020', state: 'RJ' } });
+  expect(checkout?.corpo).toMatchObject({
+    shipping_service: 2,
+    coupon: 'BEMVINDO',
+    address: { cep: '20040020', state: 'RJ' },
+  });
+  // O valor do desconto também não é enviado: só o código do cupom
+  expect(JSON.stringify(checkout?.corpo)).not.toContain('6.00');
   // O preço do frete NÃO é enviado: o servidor recalcula
   expect(JSON.stringify(checkout?.corpo)).not.toContain('41.90');
 });

@@ -92,7 +92,11 @@ class Order(models.Model):
     # Cópia do endereço no momento da compra: é o registro válido da entrega.
     delivery_address_snapshot = models.JSONField(_("Endereço (snapshot)"), default=dict)
 
-    # TODO: coupon = FK para o app coupons, quando o model existir.
+    # Cupom usado no pedido (o desconto concedido fica em discount_value e em CouponUsage)
+    coupon = models.ForeignKey(
+        "coupons.Coupon", on_delete=models.SET_NULL, related_name="orders",
+        verbose_name=_("Cupom"), blank=True, null=True,
+    )
 
     status = models.CharField(
         _("Status"), max_length=20, choices=STATUS_CHOICES, default="awaiting_payment"

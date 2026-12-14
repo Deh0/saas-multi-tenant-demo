@@ -20,6 +20,30 @@ export interface User {
   email_verified: boolean;
 }
 
+export interface CouponPreview {
+  code: string;
+  description: string;
+  discount_type: 'percentage' | 'fixed' | 'free_shipping';
+  discount: string; // desconto nos produtos, calculado pelo servidor
+  free_shipping: boolean;
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  description: string;
+  discount_type: 'percentage' | 'fixed' | 'free_shipping';
+  discount_value: string;
+  max_discount_value: string | null;
+  minimum_purchase_value: string | null;
+  usage_limit: number | null;
+  usage_limit_per_user: number | null;
+  usage_count: number;
+  start_date: string | null;
+  end_date: string | null;
+  is_active: boolean;
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;
@@ -167,6 +191,7 @@ export interface Order {
   subtotal_price: string;
   freight_value: string;
   discount_value: string;
+  coupon_code?: string | null;
   total_price: string;
   items: {
     id: number;

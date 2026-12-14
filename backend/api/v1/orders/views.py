@@ -2,15 +2,18 @@ from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.modules.coupons import services as cupons
 from apps.modules.orders import services
 from apps.modules.orders.models import Order
 from apps.shared.core.permissions import IsTenantStaff, is_tenant_staff
+from apps.shared.core.throttling import LimiteDeTaxa
 
 from .serializers import (
     AddItemSerializer,
     CartSerializer,
     ChangeQuantitySerializer,
     CheckoutSerializer,
+    CouponPreviewSerializer,
     OrderSerializer,
     ShippingQuoteSerializer,
 )
@@ -27,10 +30,12 @@ class CartViewSet(viewsets.ViewSet):
     POST   /api/v1/orders/cart/items/            -> adicionar {variant, quantity} (ou {product, quantity})
     PATCH  /api/v1/orders/cart/items/{id}/       -> alterar {quantity}
     DELETE /api/v1/orders/cart/items/{id}/       -> remover
+    POST   /api/v1/orders/cart/coupon/           -> conferir um cupom {code} (prévia do desconto)
     POST   /api/v1/orders/cart/checkout/         -> finalizar a compra (gera o pedido)
     """
 
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = None  # definido por ação (ex.: "cupom"); o DRF exige o atributo na classe
 
     def carrinho(self, request):
         return CartSerializer(services.obter_carrinho(request.user)).data
@@ -76,6 +81,32 @@ class CartViewSet(viewsets.ViewSet):
             return erro(str(e))
         return Response(opcoes)
 
+    # Limite por IP: impede um robô de "chutar" códigos de cupom até achar um válido
+    @action(detail=False, methods=["post"], url_path="coupon", throttle_classes=[LimiteDeTaxa], throttle_scope="cupom")
+    def coupon(self, request):
+        """Confere um cupom no carrinho atual: POST {"code": "BEMVINDO"}.
+
+        Só mostra a prévia; o desconto é calculado de novo (e o uso registrado) no checkout.
+        """
+        entrada = CouponPreviewSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        cart = services.obter_carrinho(request.user)
+        subtotal = services.total_do_carrinho(cart)
+        try:
+            cupom = cupons.validar(entrada.validated_data["code"], request.user, subtotal)
+        except cupons.CupomInvalido as e:
+            return erro(str(e))
+        desconto, _ = cupons.calcular(cupom, subtotal, 0)
+        return Response(
+            {
+                "code": cupom.code,
+                "description": cupom.description,
+                "discount_type": cupom.discount_type,
+                "discount": str(desconto),
+                "free_shipping": cupom.discount_type == cupom.FRETE_GRATIS,
+            }
+        )
+
     @action(detail=False, methods=["post"])
     def checkout(self, request):
         """Finaliza a compra: POST {"address": {...}, "shipping_service": <id da cotação>}."""
@@ -87,6 +118,7 @@ class CartViewSet(viewsets.ViewSet):
                 tenant=request.tenant,
                 endereco=entrada.validated_data.get("address"),
                 servico_frete=entrada.validated_data.get("shipping_service"),
+                cupom=entrada.validated_data.get("coupon") or None,
             )
         except services.RegraDeNegocio as e:
             return erro(str(e))

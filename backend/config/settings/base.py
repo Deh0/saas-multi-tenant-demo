@@ -57,9 +57,9 @@ TENANT_APPS = [
     'apps.modules.orders',
     'apps.modules.payments',
     'apps.modules.shipping',  # frete (Melhor Envio) e etiquetas
+    'apps.modules.coupons',  # cupons de desconto
 
     # Fora do MVP
-    # 'apps.modules.coupons',
     # 'apps.modules.crm',
     # 'apps.modules.fidelity',
     # 'apps.modules.production',
@@ -236,6 +236,7 @@ LIMITES_DE_TAXA = {
     'login': '10/min',
     'cadastro': '10/hour',
     'senha': '5/hour',
+    'cupom': '30/hour',
 }
 
 # Quantos proxies confiáveis ficam na frente do Django (usado para descobrir o IP real

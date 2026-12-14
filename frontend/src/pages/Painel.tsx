@@ -5,6 +5,7 @@ import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import {
   catalogApi,
+  couponsApi,
   formatarPreco,
   inventoryApi,
   nfeApi,
@@ -16,9 +17,9 @@ import {
   STATUS_NFE,
   STATUS_PEDIDO,
 } from '../services/api';
-import { Category, Order, Product, Stock, StoreSettings } from '../types';
+import { Category, Coupon, Order, Product, Stock, StoreSettings } from '../types';
 
-type Aba = 'produtos' | 'estoque' | 'pedidos' | 'configuracoes' | 'loja';
+type Aba = 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -34,7 +35,7 @@ export default function Painel() {
     <section>
       <h1>Painel da loja</h1>
       <div className="abas" role="tablist">
-        {(['produtos', 'estoque', 'pedidos', 'loja', 'configuracoes'] as Aba[]).map((a) => (
+        {(['produtos', 'estoque', 'pedidos', 'cupons', 'loja', 'configuracoes'] as Aba[]).map((a) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ROTULO_ABA[a]}
           </button>
@@ -43,6 +44,7 @@ export default function Painel() {
       {aba === 'produtos' && <AbaProdutos />}
       {aba === 'estoque' && <AbaEstoque />}
       {aba === 'pedidos' && <AbaPedidos />}
+      {aba === 'cupons' && <AbaCupons />}
       {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
     </section>
@@ -53,6 +55,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   produtos: 'Produtos',
   estoque: 'Estoque',
   pedidos: 'Pedidos',
+  cupons: 'Cupons',
   loja: 'Dados da loja',
   configuracoes: 'Configurações',
 };
@@ -745,5 +748,176 @@ function AbaLoja() {
       <Mensagem tipo="sucesso" texto={sucesso} />
       <button type="submit">Salvar</button>
     </form>
+  );
+}
+
+const TIPO_CUPOM: Record<Coupon['discount_type'], string> = {
+  percentage: 'Porcentagem',
+  fixed: 'Valor fixo',
+  free_shipping: 'Frete grátis',
+};
+
+const CUPOM_VAZIO = {
+  code: '',
+  description: '',
+  discount_type: 'percentage' as Coupon['discount_type'],
+  discount_value: '',
+  max_discount_value: '',
+  minimum_purchase_value: '',
+  usage_limit: '',
+  usage_limit_per_user: '1',
+  end_date: '',
+};
+
+// Cupons de desconto. O desconto é sempre calculado no servidor, no checkout.
+function AbaCupons() {
+  const [cupons, setCupons] = useState<Coupon[]>([]);
+  const [novo, setNovo] = useState(CUPOM_VAZIO);
+  const [erro, setErro] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState<string | null>(null);
+
+  const carregar = useCallback(() => {
+    couponsApi
+      .list()
+      .then((dados) => setCupons(dados.results))
+      .catch((e) => setErro((e as Error).message));
+  }, []);
+  useEffect(carregar, [carregar]);
+
+  const campo = (nome: keyof typeof CUPOM_VAZIO) => ({
+    value: novo[nome],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setNovo({ ...novo, [nome]: e.target.value }),
+  });
+
+  const criar = async (evento: FormEvent) => {
+    evento.preventDefault();
+    setErro(null);
+    setSucesso(null);
+    const numeroOuNulo = (texto: string) => (texto.trim() === '' ? null : texto);
+    try {
+      await couponsApi.create({
+        code: novo.code,
+        description: novo.description,
+        discount_type: novo.discount_type,
+        discount_value: novo.discount_type === 'free_shipping' ? '0' : novo.discount_value,
+        max_discount_value: numeroOuNulo(novo.max_discount_value),
+        minimum_purchase_value: numeroOuNulo(novo.minimum_purchase_value),
+        usage_limit: novo.usage_limit ? Number(novo.usage_limit) : null,
+        usage_limit_per_user: novo.usage_limit_per_user ? Number(novo.usage_limit_per_user) : null,
+        // Fim do dia escolhido, no fuso do navegador
+        end_date: novo.end_date ? new Date(`${novo.end_date}T23:59:59`).toISOString() : null,
+      });
+      setNovo(CUPOM_VAZIO);
+      setSucesso('Cupom criado.');
+      carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  const alternar = async (cupom: Coupon) => {
+    setErro(null);
+    try {
+      await couponsApi.update(cupom.id, { is_active: !cupom.is_active });
+      carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <form className="formulario" onSubmit={criar}>
+        <h2>Novo cupom</h2>
+        <label>
+          Código (o cliente digita no checkout)
+          <input required {...campo('code')} placeholder="BEMVINDO10" />
+        </label>
+        <label>
+          Descrição
+          <input {...campo('description')} placeholder="10% na primeira compra" />
+        </label>
+        <label>
+          Tipo
+          <select {...campo('discount_type')}>
+            {Object.entries(TIPO_CUPOM).map(([valor, rotulo]) => (
+              <option key={valor} value={valor}>
+                {rotulo}
+              </option>
+            ))}
+          </select>
+        </label>
+        {novo.discount_type !== 'free_shipping' && (
+          <label>
+            {novo.discount_type === 'percentage' ? 'Desconto (%)' : 'Desconto (R$)'}
+            <input required type="number" min="0.01" step="0.01" {...campo('discount_value')} />
+          </label>
+        )}
+        {novo.discount_type === 'percentage' && (
+          <label>
+            Desconto máximo em R$ (opcional)
+            <input type="number" min="0" step="0.01" {...campo('max_discount_value')} />
+          </label>
+        )}
+        <label>
+          Compra mínima em R$ (opcional)
+          <input type="number" min="0" step="0.01" {...campo('minimum_purchase_value')} />
+        </label>
+        <label>
+          Limite total de usos (vazio = sem limite)
+          <input type="number" min="1" {...campo('usage_limit')} />
+        </label>
+        <label>
+          Usos por cliente (vazio = sem limite)
+          <input type="number" min="1" {...campo('usage_limit_per_user')} />
+        </label>
+        <label>
+          Válido até (opcional)
+          <input type="date" {...campo('end_date')} />
+        </label>
+        <Mensagem texto={erro} />
+        <Mensagem tipo="sucesso" texto={sucesso} />
+        <button type="submit">Criar cupom</button>
+      </form>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Desconto</th>
+            <th>Usos</th>
+            <th>Validade</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cupons.map((c) => (
+            <tr key={c.id}>
+              <td>
+                <strong>{c.code}</strong>
+                {c.description && <div>{c.description}</div>}
+              </td>
+              <td>
+                {c.discount_type === 'percentage' && `${Number(c.discount_value)}%`}
+                {c.discount_type === 'fixed' && formatarPreco(c.discount_value)}
+                {c.discount_type === 'free_shipping' && 'Frete grátis'}
+                {c.minimum_purchase_value && ` (acima de ${formatarPreco(c.minimum_purchase_value)})`}
+              </td>
+              <td>
+                {c.usage_count}
+                {c.usage_limit !== null && ` de ${c.usage_limit}`}
+              </td>
+              <td>{c.end_date ? new Date(c.end_date).toLocaleDateString('pt-BR') : 'Sem prazo'}</td>
+              <td>
+                <button type="button" className="secundario" onClick={() => alternar(c)}>
+                  {c.is_active ? 'Ativo (desativar)' : 'Inativo (ativar)'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {cupons.length === 0 && <p>Nenhum cupom ainda.</p>}
+    </div>
   );
 }
