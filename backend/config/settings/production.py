@@ -97,3 +97,6 @@ if EMAIL_BACKEND.endswith("console.EmailBackend"):
         "NÃO serão enviados aos clientes (veja docs/deploy.md, seção 5.1).",
         file=sys.stderr,
     )
+
+# Envia e-mails em segundo plano (não trava a requisição se o SMTP estiver lento)
+EMAIL_EM_SEGUNDO_PLANO = True

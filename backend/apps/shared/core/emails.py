@@ -9,6 +9,7 @@ Regras importantes (segurança):
 """
 
 import logging
+import threading
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -45,6 +46,16 @@ def enviar_email(para, assunto, texto, tenant=None):
     if "<" not in remetente:
         # Mostra o nome da loja como remetente: "Loja X <nao-responda@plataforma.com>"
         remetente = f"{nome_da_loja(tenant)} <{remetente}>"
+    if getattr(settings, "EMAIL_EM_SEGUNDO_PLANO", False):
+        # Em produção o SMTP pode demorar: enviamos numa thread para não travar a resposta
+        # (ex.: o webhook do Mercado Pago ou o botão do painel). A thread não usa o banco:
+        # tudo o que ela precisa já foi montado aqui.
+        threading.Thread(target=_enviar, args=(para, assunto, texto, remetente), daemon=True).start()
+        return True
+    return _enviar(para, assunto, texto, remetente)
+
+
+def _enviar(para, assunto, texto, remetente):
     try:
         send_mail(assunto, texto, remetente, [para], fail_silently=False)
         return True
