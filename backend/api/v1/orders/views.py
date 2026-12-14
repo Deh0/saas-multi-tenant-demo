@@ -156,6 +156,24 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             return erro(str(e))
         return Response(OrderSerializer(order).data)
 
+    @action(detail=False, methods=["get"], url_path="export", permission_classes=[IsTenantStaff])
+    def export(self, request):
+        """Planilha CSV dos pedidos: GET ?start=2026-12-01&end=2026-12-31 (datas opcionais)."""
+        from django.http import HttpResponse
+        from django.utils.dateparse import parse_date
+
+        from apps.modules.orders.exportacao import pedidos_em_csv
+        from apps.shared.users.auditoria import registrar
+        from apps.shared.users.models import AuditLog
+
+        inicio = parse_date(request.query_params.get("start") or "") if request.query_params.get("start") else None
+        fim = parse_date(request.query_params.get("end") or "") if request.query_params.get("end") else None
+        # A planilha tem CPF e e-mail dos clientes: fica registrado quem baixou (LGPD)
+        registrar(request, AuditLog.DADOS_EXPORTADOS, tipo="pedidos_csv", inicio=str(inicio), fim=str(fim))
+        resposta = HttpResponse(pedidos_em_csv(inicio, fim), content_type="text/csv; charset=utf-8")
+        resposta["Content-Disposition"] = 'attachment; filename="pedidos.csv"'
+        return resposta
+
     @action(detail=False, methods=["get"], url_path="summary", permission_classes=[IsTenantStaff])
     def summary(self, request):
         """Resumo de vendas para o painel: GET ?days=30 (7 a 365)."""

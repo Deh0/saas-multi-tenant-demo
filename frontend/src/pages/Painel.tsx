@@ -354,6 +354,8 @@ function AbaPedidos() {
   const [filtro, setFiltro] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [exportarDe, setExportarDe] = useState('');
+  const [exportarAte, setExportarAte] = useState('');
 
   const carregar = useCallback(
     () =>
@@ -390,6 +392,25 @@ function AbaPedidos() {
     <div>
       <Mensagem texto={erro} />
       <Mensagem tipo="sucesso" texto={aviso} />
+      <div className="exportar">
+        <label>
+          De
+          <input type="date" value={exportarDe} onChange={(e) => setExportarDe(e.target.value)} />
+        </label>
+        <label>
+          Até
+          <input type="date" value={exportarAte} onChange={(e) => setExportarAte(e.target.value)} />
+        </label>
+        <button
+          type="button"
+          className="secundario"
+          onClick={() =>
+            ordersApi.exportCsv(exportarDe || undefined, exportarAte || undefined).catch((e) => setErro((e as Error).message))
+          }
+        >
+          Baixar planilha (CSV)
+        </button>
+      </div>
       <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar por status">
         <option value="">Todos os status</option>
         {Object.entries(STATUS_PEDIDO).map(([valor, rotulo]) => (

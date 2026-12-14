@@ -142,3 +142,5 @@ button.perigo { background: #b42318; }
 .resumo-tabelas { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
 .resumo-tabelas .tabela { margin-top: 0.5rem; }
 td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
+.exportar { display: flex; align-items: flex-end; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.exportar label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }

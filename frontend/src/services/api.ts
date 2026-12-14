@@ -139,6 +139,24 @@ export async function request<T>(caminho: string, opcoes: RequestInit = {}, tent
   return dados as T;
 }
 
+// Baixa um arquivo da API (ex.: planilha CSV). Um link <a href> simples não serve porque
+// a API exige o token no cabeçalho; por isso buscamos o arquivo e salvamos pelo navegador.
+export async function baixarArquivo(caminho: string, nomeDoArquivo: string, tentarRenovar = true): Promise<void> {
+  const headers = new Headers();
+  if (tokens.access) headers.set('X-Access-Token', `Bearer ${tokens.access}`);
+  const resposta = await fetch(`${API_URL}${caminho}`, { headers });
+  if (resposta.status === 401 && tentarRenovar && tokens.refresh && (await renovarToken())) {
+    return baixarArquivo(caminho, nomeDoArquivo, false);
+  }
+  if (!resposta.ok) throw new ApiError(resposta.status, await resposta.json().catch(() => null));
+  const url = URL.createObjectURL(await resposta.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nomeDoArquivo;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 const post = <T>(caminho: string, corpo?: unknown) =>
   request<T>(caminho, { method: 'POST', body: corpo === undefined ? undefined : JSON.stringify(corpo) });
 const patch = <T>(caminho: string, corpo: unknown) =>
@@ -284,6 +302,8 @@ export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
   cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
   markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+  exportCsv: (inicio?: string, fim?: string) =>
+    baixarArquivo(`/api/v1/orders/export/${query({ start: inicio, end: fim })}`, `pedidos${inicio ? `-${inicio}` : ''}.csv`),
   summary: (dias = 30) => request<SalesSummary>(`/api/v1/orders/summary/?days=${dias}`),
   // Equipe da loja: avança o pedido pago (em produção -> pronto -> enviado -> entregue)
   changeStatus: (id: number, status: string) => post<Order>(`/api/v1/orders/${id}/status/`, { status }),
