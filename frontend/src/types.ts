@@ -62,6 +62,7 @@ export interface Notificacao {
 export interface SalesSummary {
   dias: number;
   meta_do_mes: { meta: string; vendido: string; percentual: number } | null;
+  producao_atrasada?: { id: number; peca: string; pendente: number; dias: number }[];
   parados: { dias: number; produtos: { produto: string; disponivel: number }[] };
   receita: string;
   receita_anterior: string;
@@ -242,6 +243,26 @@ export interface Devolucao {
   status_display: string;
   response: string;
   created_at: string;
+}
+
+export interface OrdemProducao {
+  id: number;
+  product_variant: number;
+  product_name: string;
+  quantity: number;
+  start_date: string;
+  due_date: string;
+  status: 'waiting' | 'in_progress' | 'done' | 'canceled';
+  status_display: string;
+  atrasada: boolean;
+  dias_de_atraso: number;
+  responsible: number | null;
+  responsible_name: string | null;
+  produced_quantity: number | null;
+  finished_by_name: string | null;
+  notes: string;
+  etapas: { id: number; name: string; sequence: number; responsible_name: string | null; due_date: string | null; done_at: string | null; done_by_name: string | null }[];
+  materiais: { produto: string; por_unidade: number }[];
 }
 
 export interface StoreInfo {

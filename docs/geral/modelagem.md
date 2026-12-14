@@ -65,6 +65,8 @@ Todos em `TENANT_APPS` (cada loja tem os seus), sem FK para `Tenant`:
 - `suppliers.Supplier` e `SupplierProduct` (produtos que cada fornecedor oferece, com custo e "principal").
 - `purchases.PurchaseOrder` (uma data por etapa: confirmado, enviado, entregue, finalizado; é com elas que o prazo médio é calculado) e `PurchaseOrderItem` (aponta para a **variação**, onde fica o estoque, e guarda a quantidade pedida e a recebida).
 - `crm.ConfiguracaoClientes`: regra de cliente recorrente da loja (registro único).
+- `production.OrdemDeProducao` (peça = variação, prazo, responsável, quantidade produzida e quem concluiu), `EtapaDeProducao` (sequência, responsável e prazo por etapa), `MaterialDaOrdem` (matéria-prima por unidade) e `TempoDeProducao` (dias por produto). "Atrasado" e "Em etapa X" são calculados, não gravados.
+- `orders.Order` ganhou `channel` (online/balcão) e `sold_by` (quem vendeu no balcão); `orders.SolicitacaoDevolucao` guarda os pedidos de troca e devolução dos clientes.
 - `notifications.Notificacao`: uma linha por pessoa da equipe, com `read_at` (lida ou não).
 - Em `users`: `Employee.permissions_override` (permissões individuais que substituem as do cargo) e `User.must_change_password` (senha provisória). `Role.permissions` guarda a lista de módulos do ERP do cargo.
 

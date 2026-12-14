@@ -59,6 +59,17 @@ def avisos_internos():
             modulo="compras",
             evitar_repetir_horas=20,
         )
+    from apps.modules.production import services as producao
+
+    for ordem in producao.atrasadas():
+        pendente = ordem.quantity - (ordem.produced_quantity or 0)
+        total += notificar_equipe(
+            "producao_atrasada",
+            f"Produção #{ordem.id} atrasada: {ordem.product_variant}",
+            f"{pendente} peça(s) pendente(s), {ordem.dias_de_atraso} dia(s) de atraso.",
+            modulo="producao",
+            evitar_repetir_horas=20,
+        )
     limpar_antigas()
     return total
 

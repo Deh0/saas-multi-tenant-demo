@@ -11,7 +11,7 @@ porque todos os apps do ERP estão em `TENANT_APPS` (um schema por loja, sem FK 
 | **Funcionário** (`Employee` ativo) | Abas da operação (resumo, produtos, estoque, pedidos, cupons, avaliações, dados da loja) + os **módulos** liberados no cargo |
 | **Cliente** | Nada do painel |
 
-Os módulos liberáveis por cargo são `financeiro`, `compras` e `clientes`
+Os módulos liberáveis por cargo são `financeiro`, `compras`, `clientes` e `producao`
 (`MODULOS_ERP` em `apps/shared/core/permissions.py`). Um funcionário pode ter
 **permissões individuais** que substituem as do cargo (RF084.1).
 Nas views, use `permission_classes = [ModuloERP("financeiro")]`.
@@ -28,6 +28,7 @@ poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
 | Resumo | RF041–RF045, RF047, RF058 | Vendas, pedidos, ticket médio, comparação com o período anterior, a enviar, aguardando pagamento, meta do mês, mais vendidos, estoque baixo e produtos parados | `orders/services.py` (`resumo_de_vendas`) |
 | Financeiro | RF066–RF067 | Lançamentos de entrada e saída com categorias, contas a pagar, fluxo de caixa (saldo inicial, entradas, saídas, saldo final), lucro líquido, relatório CSV e meta de vendas. **Vendas pagas entram sozinhas e reembolsos saem sozinhos** | `apps/modules/finance` |
 | Compras | RF068 | Fornecedores, produtos vinculados, solicitação pelo WhatsApp com mensagem pronta, etapas (aguardando → confirmado → em trânsito → entregue → finalizado), entrada no estoque e conta a pagar ao finalizar, prazo médio real, alertas e sugestões de compra | `apps/modules/suppliers`, `apps/modules/purchases` |
+| Produção | RF069–RF071 | Tempo médio por produto (sugere o prazo), ordens com responsável, etapas em sequência (corte, costura...) e matéria-prima por peça. Concluir confirma a quantidade: **a peça entra e a matéria-prima sai do estoque** (tudo ou nada). "Atrasado" é calculado; atrasos aparecem no Resumo e viram notificação diária | `apps/modules/production` |
 | Clientes | RF064 | Busca, indicadores (total, novos, recorrentes), perfil em seções, regra de recorrente configurável, cupom exclusivo para um cliente | `apps/modules/crm` |
 | Funcionários | RF033, RF082–RF086 | Cadastro com senha provisória, primeiro acesso obrigatório, cargos com módulos, desativar/reativar, nova senha, atividades (auditoria) | `apps/shared/users/funcionarios.py` |
 | Notificações (cabeçalho) | RF078 | Avisos internos por pessoa: novo pedido, estoque baixo, avaliação negativa, conta vencendo, compra sem resposta, pagamento em pedido cancelado | `apps/modules/notifications` |
@@ -74,7 +75,6 @@ mesmo aviso no mesmo dia, e apaga notificações lidas há mais de 90 dias.
 
 Ficaram para próximas versões, em ordem sugerida de valor:
 
-- **Produção** (RF069–RF071): ordens de produção, etapas e entrada no estoque.
 - **Campanhas** (RF048, RF072) e **desempenho de cupons** (RF073.3).
 - **Gestão de pagamentos** (RF074.1–RF074.6): busca, tentativas, conciliação com o Mercado Pago.
 - **Notas fiscais** como página própria (RF076.3–RF076.5): hoje ficam na aba Pedidos.

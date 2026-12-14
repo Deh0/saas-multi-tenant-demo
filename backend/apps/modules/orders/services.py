@@ -365,6 +365,7 @@ def resumo_de_vendas(dias=30):
     return {
         "dias": dias,
         "meta_do_mes": _meta_do_mes(),
+        "producao_atrasada": _producao_atrasada(),
         "parados": _produtos_parados(),
         "receita": str(receita),
         "receita_anterior": str(receita_anterior),
@@ -455,3 +456,13 @@ def _produtos_parados(dias=60, limite=10):
         .order_by("-disponivel")[:limite]
     )
     return {"dias": dias, "produtos": [{"produto": p.name, "disponivel": p.disponivel} for p in parados]}
+
+
+def _producao_atrasada():
+    """RF070.1.1: ordens de produção atrasadas também aparecem no Resumo."""
+    from apps.modules.production.services import atrasadas
+
+    return [
+        {"id": o.id, "peca": str(o.product_variant), "pendente": o.quantity, "dias": o.dias_de_atraso}
+        for o in atrasadas()[:10]
+    ]

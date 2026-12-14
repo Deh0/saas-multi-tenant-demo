@@ -62,6 +62,7 @@ MODULOS_ERP = {
     "financeiro": "Financeiro",
     "compras": "Fornecedores e compras",
     "clientes": "Clientes",
+    "producao": "Produção",
 }
 # Funcionários e cargos ficam SÓ com o dono: quem pudesse editar cargos poderia se dar
 # acesso a qualquer módulo (escalada de privilégio).

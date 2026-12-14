@@ -17,6 +17,7 @@ class Notificacao(models.Model):
         ("conta_vencendo", _("Conta a pagar vencendo")),
         ("compra_pendente", _("Compra sem resposta")),
         ("devolucao", _("Troca ou devolução")),
+        ("producao_atrasada", _("Produção atrasada")),
         ("geral", _("Geral")),
     ]
 

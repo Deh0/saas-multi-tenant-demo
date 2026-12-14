@@ -15,6 +15,7 @@ import {
   CategoriaFinanceira,
   Funcionario,
   Notificacao,
+  OrdemProducao,
   ClienteResumo,
   IndicadoresClientes,
   PerfilCliente,
@@ -331,6 +332,25 @@ export const notificationsApi = {
   naoLida: (id: number) => post<Notificacao>(`/api/v1/notifications/${id}/unread/`),
   lerTodas: () => post<{ marcadas: number }>('/api/v1/notifications/read-all/'),
   excluir: (id: number) => del<void>(`/api/v1/notifications/${id}/`),
+};
+
+// ------------------------------------------------------------------ ERP: produção
+export const productionApi = {
+  ordens: (status = 'open') => request<Paginated<OrdemProducao>>(`/api/v1/production/orders/?status=${status}`),
+  criar: (dados: Record<string, unknown>) => post<OrdemProducao>('/api/v1/production/orders/', dados),
+  iniciar: (id: number) => post<OrdemProducao>(`/api/v1/production/orders/${id}/start/`),
+  concluir: (id: number, produced_quantity: number) =>
+    post<OrdemProducao>(`/api/v1/production/orders/${id}/finish/`, { produced_quantity }),
+  cancelar: (id: number) => post<OrdemProducao>(`/api/v1/production/orders/${id}/cancel/`),
+  concluirEtapa: (id: number) => post<unknown>(`/api/v1/production/stages/${id}/done/`),
+  indicadores: (dias: number) =>
+    request<{ dias: number; em_andamento: number; atrasadas: number; concluidas: number; pecas_produzidas: number }>(
+      `/api/v1/production/indicators/?days=${dias}`,
+    ),
+  equipe: () => request<{ id: number; nome: string }[]>('/api/v1/production/team/'),
+  tempos: () => request<{ product: number; product_name: string; days: number }[]>('/api/v1/production/times/'),
+  definirTempo: (product: number, days: number) =>
+    request<unknown>('/api/v1/production/times/', { method: 'PUT', body: JSON.stringify({ product, days }) }),
 };
 
 export const couponsApi = {
