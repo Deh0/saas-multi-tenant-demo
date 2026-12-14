@@ -13,6 +13,7 @@ import Financeiro from './gestao/Financeiro';
 import Funcionarios from './gestao/Funcionarios';
 import Pagamentos from './gestao/Pagamentos';
 import Producao from './gestao/Producao';
+import Suporte from './gestao/Suporte';
 import {
   catalogApi,
   couponsApi,
@@ -31,7 +32,7 @@ import {
 } from '../services/api';
 import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'balcao' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'funcionarios' | 'producao' | 'campanhas' | 'pagamentos' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'balcao' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'funcionarios' | 'producao' | 'campanhas' | 'pagamentos' | 'suporte' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -46,7 +47,7 @@ export default function Painel() {
   // Abas do ERP aparecem só para quem tem o módulo liberado (dono: todos; funcionário: os do cargo)
   const modulos = user.erp_modules ?? [];
   const abasVisiveis = (
-    ['resumo', 'balcao', 'produtos', 'estoque', 'pedidos', 'cupons', 'campanhas', 'avaliacoes', 'clientes', 'financeiro', 'pagamentos', 'compras', 'producao', 'funcionarios', 'loja', 'configuracoes'] as Aba[]
+    ['resumo', 'balcao', 'produtos', 'estoque', 'pedidos', 'cupons', 'campanhas', 'avaliacoes', 'clientes', 'financeiro', 'pagamentos', 'compras', 'producao', 'funcionarios', 'loja', 'configuracoes', 'suporte'] as Aba[]
   ).filter(
     (a) =>
       (a !== 'funcionarios' || user.is_owner) && // funcionários e cargos: só o dono
@@ -72,6 +73,7 @@ export default function Painel() {
       {aba === 'campanhas' && <Campanhas />}
       {aba === 'financeiro' && <Financeiro />}
       {aba === 'pagamentos' && <Pagamentos />}
+      {aba === 'suporte' && <Suporte />}
       {aba === 'compras' && <Compras />}
       {aba === 'clientes' && <Clientes />}
       {aba === 'funcionarios' && <Funcionarios />}
@@ -96,6 +98,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   campanhas: 'Campanhas',
   financeiro: 'Financeiro',
   pagamentos: 'Pagamentos e notas',
+  suporte: 'Suporte',
   compras: 'Compras',
   clientes: 'Clientes',
   funcionarios: 'Funcionários',

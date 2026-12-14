@@ -309,6 +309,20 @@ export interface NotaFiscalGestao {
   data: string;
 }
 
+export interface Chamado {
+  id: number;
+  protocol: string;
+  subject: string;
+  category: string;
+  category_display: string;
+  status: string;
+  status_display: string;
+  opened_by_name: string;
+  created_at: string;
+  updated_at: string;
+  mensagens?: { author_kind: 'store' | 'platform'; author_name: string; text: string; created_at: string }[];
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;

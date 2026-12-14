@@ -12,6 +12,7 @@ import {
   Category,
   Campanha,
   Cargo,
+  Chamado,
   Devolucao,
   CategoriaFinanceira,
   Funcionario,
@@ -431,6 +432,15 @@ export const paymentsManageApi = {
   conciliar: () => post<{ atualizados: number }>('/api/v1/payments/manage/reconcile/'),
   notas: (params: { search?: string; status?: string } = {}) =>
     request<Paginated<NotaFiscalGestao>>(`/api/v1/nfe/invoices/${query(params)}`),
+};
+
+// ------------------------------------------------------------------ suporte da plataforma (RF080)
+export const supportApi = {
+  listar: (search = '') => request<Paginated<Chamado>>(`/api/v1/support/${query({ search: search || undefined })}`),
+  detalhe: (id: number) => request<Chamado>(`/api/v1/support/${id}/`),
+  abrir: (dados: { subject: string; category: string; text: string }) => post<Chamado>('/api/v1/support/', dados),
+  responder: (id: number, text: string) => post<Chamado>(`/api/v1/support/${id}/reply/`, { text }),
+  encerrar: (id: number) => post<Chamado>(`/api/v1/support/${id}/close/`),
 };
 
 export const nfeApi = {

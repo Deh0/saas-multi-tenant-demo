@@ -30,6 +30,8 @@ SHARED_APPS = [
     'apps.shared.tenants',
     # No schema público, "users" guarda só os usuários da PLATAFORMA (admins do SaaS).
     'apps.shared.users',
+    # Chamados de suporte das lojas para a plataforma: SÓ no schema público (RF080)
+    'apps.shared.support',
     # Lista de tokens JWT revogados (logout, troca de senha). Fica em todo schema que tem usuários.
     'rest_framework_simplejwt.token_blacklist',
 ]
