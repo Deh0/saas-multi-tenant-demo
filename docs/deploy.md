@@ -138,6 +138,28 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py createsu
 Pronto: acesse `https://teste.bribatti.com.br`. O navegador vai pedir o usuário e a senha do
 modo privado; depois, entre na loja com o e-mail e a senha de dona.
 
+## 5.1 E-mail (recuperação de senha e avisos de pedido)
+
+Sem um servidor SMTP configurado, "Esqueci minha senha" e os avisos de pedido **não chegam**
+ao cliente (o texto só aparece no log do backend). Antes de abrir para clientes reais:
+
+1. Crie uma conta em um provedor de e-mail transacional (ex.: Brevo, Amazon SES, Zoho).
+2. No painel do provedor, **autentique o domínio** `bribatti.com.br`: ele mostra registros
+   SPF, DKIM (e às vezes DMARC) para criar no Cloudflare (tipo TXT/CNAME, **nuvem cinza**).
+   Sem isso, os e-mails caem no spam.
+3. Preencha no `.env` as variáveis `EMAIL_*` e `DEFAULT_FROM_EMAIL` (veja `producao.env.exemplo`)
+   e reinicie: `docker compose -f docker-compose.prod.yml up -d`.
+4. Teste com "Esqueci minha senha" na loja de teste.
+
+## 5.2 IP real dos visitantes e Cloudflare
+
+O bloqueio de tentativas de login e a auditoria usam o IP do visitante. Com o Cloudflare
+(nuvem laranja) + nginx, deixe `NUM_PROXIES=2` no `.env`; sem o Cloudflare na frente, use `1`.
+
+Recomendado: no firewall do Droplet, aceite a porta 80 **somente dos IPs do Cloudflare**
+(lista em https://www.cloudflare.com/ips/). Assim ninguém acessa o servidor direto pelo IP,
+pulando o Cloudflare e forjando o próprio endereço.
+
 ## 6. Atualizar o sistema
 
 Depois de novos commits no GitHub:

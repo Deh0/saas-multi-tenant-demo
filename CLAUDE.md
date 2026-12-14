@@ -75,6 +75,15 @@ docker compose -f docker/docker-compose-backend.yml up --build
 ```
 
 Autenticação da API: `POST /api/v1/auth/token/` com e-mail e senha retorna o JWT; use o header `X-Access-Token: Bearer <access>` (não `Authorization`, que no modo privado de produção é usado pela senha do site no nginx).
+O access dura 15 min; `POST /api/v1/auth/token/refresh/` devolve access **e refresh novos** (rotação: o antigo é revogado) e `POST /api/v1/auth/logout/` revoga o refresh. Para derrubar todas as sessões de alguém, use `revogar_sessoes(user)`.
+
+## Segurança e LGPD (guia em `docs/seguranca-lgpd.md`)
+
+- Ações sensíveis vão para a trilha de auditoria com `registrar(request, AuditLog.ACAO, ...)` (`apps/shared/users/auditoria.py`). O `AuditLog` é imutável.
+- Rotas públicas sensíveis usam `LimiteDeTaxa` + `throttle_scope` (taxas em `LIMITES_DE_TAXA`). O login bloqueia a conta após `LOGIN_MAX_TENTATIVAS` e responde sempre a mesma mensagem.
+- E-mails: `apps/shared/core/emails.py` (`enviar_email`, `url_da_loja`). Links sempre com o domínio da loja salvo no banco, **nunca** com o Host da requisição. E-mails de pedido usam `transaction.on_commit` (`apps/modules/orders/notificacoes.py`).
+- Direitos do titular em `apps/shared/users/lgpd.py`: consentimentos (com IP e versão), exportação e exclusão por **anonimização** (pedidos e dados fiscais são mantidos). Dado pessoal novo em um model precisa entrar em `exportar_dados` e `excluir_conta`.
+- Mudanças de status do pedido passam por `orders/services.py` (`avancar_status`, `TRANSICOES_DA_EQUIPE`), que registra o histórico e avisa o cliente.
 O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
 
 Produção: `docker-compose.prod.yml` na raiz (PostgreSQL + gunicorn + nginx com o React compilado). Guia em `docs/deploy.md`.
