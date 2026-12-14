@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 
 import { Estrelas } from '../components/Avaliacoes';
+import BotaoImprimir from '../components/BotaoImprimir';
 import GraficoVendas from '../components/GraficoVendas';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
@@ -1060,6 +1061,10 @@ function AbaResumo() {
 
   return (
     <div className="painel-resumo">
+      <BotaoImprimir titulo={`Resumo da loja - últimos ${dias} dias`} />
+      <p className="so-impressao">
+        Resumo dos últimos {dias} dias · gerado em {new Date().toLocaleString('pt-BR')}
+      </p>
       <label className="periodo">
         Período
         <select value={dias} onChange={(e) => setDias(Number(e.target.value))}>

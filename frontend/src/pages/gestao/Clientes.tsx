@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
+import BotaoImprimir from '../../components/BotaoImprimir';
 import Indicador from '../../components/Indicador';
 import Mensagem from '../../components/Mensagem';
 import { customersApi, formatarPreco } from '../../services/api';
@@ -54,6 +55,7 @@ export default function Clientes() {
               </select>
             </label>
             <RegraRecorrente regra={indicadores.regra_recorrente} aoSalvar={carregar} />
+            <BotaoImprimir titulo="Clientes" />
           </div>
           <div className="indicadores">
             <Indicador rotulo="Clientes cadastrados" valor={indicadores.total.toLocaleString('pt-BR')} />

@@ -68,6 +68,14 @@ de consumidor), que tem outro fluxo na Focus NFe e na SEFAZ. Até ela ser integr
 sistema que a loja já usa, ou converse com o contador. O cliente sem cadastro vai para a conta genérica
 "Consumidor final" (não aparece na lista de clientes e não recebe e-mails).
 
+## Exportar em PDF (RF031)
+
+Resumo, Financeiro, Pagamentos e notas e Clientes têm o botão **"Imprimir / salvar PDF"**. Ele usa o
+"Salvar como PDF" do próprio navegador, com uma folha de estilo de impressão (`@media print` em
+`App.css`) que esconde menus, abas, formulários e botões. Por que assim, e não gerando o PDF no
+servidor? Não precisa de biblioteca extra no backend (menos peso e menos superfície de ataque) e o
+PDF sai igual à tela. Para planilhas, continuam valendo as exportações em CSV.
+
 ## Rotinas automáticas (`manutencao_diaria`)
 
 Além do que já fazia (expirar pedidos não pagos, lembrete de carrinho, limpezas), cria as
@@ -83,7 +91,6 @@ Ficaram para próximas versões, em ordem sugerida de valor:
 - **Mais gráficos de BI** e visualizações do site (RF040.1–RF040.3), **busca global e filtros reutilizáveis** (RF028), **status
   personalizados** (RF029), **painel personalizável** (RF049, RF065).
 - **Visualizações do site** (RF040.1–RF040.3), que dependem do Google Analytics.
-- **Exportação em PDF** (RF031): hoje as exportações são CSV, que abrem no Excel.
 
 ## Suporte: a única tabela que cruza lojas
 

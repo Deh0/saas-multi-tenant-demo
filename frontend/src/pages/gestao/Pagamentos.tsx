@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
+import BotaoImprimir from '../../components/BotaoImprimir';
 import Indicador from '../../components/Indicador';
 import Mensagem from '../../components/Mensagem';
 import { formatarPreco, nfeApi, paymentsManageApi, STATUS_NFE } from '../../services/api';
@@ -76,6 +77,7 @@ export default function Pagamentos() {
     <div className="gestao">
       <Mensagem texto={erro} />
       <Mensagem tipo="sucesso" texto={aviso} />
+      <BotaoImprimir titulo="Pagamentos e notas fiscais" />
       {indicadores && (
         <div className="indicadores">
           <Indicador rotulo="Aprovado em 30 dias" valor={formatarPreco(indicadores.aprovado)}>

@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
+import BotaoImprimir from '../../components/BotaoImprimir';
 import Indicador from '../../components/Indicador';
 import Mensagem from '../../components/Mensagem';
 import { financeApi, formatarPreco } from '../../services/api';
@@ -105,6 +106,7 @@ export default function Financeiro() {
             Salvar meta
           </button>
         </form>
+        <BotaoImprimir titulo={`Financeiro ${mes}`} />
         <button type="button" className="secundario" onClick={() => financeApi.exportar(inicio, fim).catch((e) => setErro(e.message))}>
           Baixar relatório (CSV)
         </button>
