@@ -39,3 +39,33 @@ class Notificacao(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class ModeloEmail(models.Model):
+    """Texto personalizado de um e-mail de pedido (RF087). Sem modelo, vale o texto padrão.
+
+    Marcadores aceitos: {cliente} {pedido} {loja} {total} {itens} {link}.
+    """
+
+    EVENTOS = [
+        ("awaiting_payment", _("Pedido recebido")),
+        ("payment_confirmed", _("Pagamento confirmado")),
+        ("in_production", _("Em produção")),
+        ("ready_to_ship", _("Pronto para envio")),
+        ("shipped", _("Enviado")),
+        ("delivered", _("Entregue")),
+        ("canceled", _("Cancelado")),
+    ]
+
+    event = models.CharField(_("Evento"), max_length=30, choices=EVENTOS, unique=True)
+    subject = models.CharField(_("Assunto"), max_length=200)
+    body = models.TextField(_("Texto"), max_length=5000)
+    is_active = models.BooleanField(_("Ativo"), default=True)
+    updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("Modelo de e-mail")
+        verbose_name_plural = _("Modelos de e-mail")
+
+    def __str__(self):
+        return self.get_event_display()

@@ -47,13 +47,43 @@ def _corpo(order, texto, extra=""):
     )
 
 
+MARCADORES = ["cliente", "pedido", "loja", "total", "itens", "link"]
+
+
+def preencher(texto, order):
+    """Troca SÓ os marcadores conhecidos. Não usamos str.format: com ele, um texto escrito pela
+    loja poderia acessar atributos internos do Python ({cliente.__class__...})."""
+    valores = {
+        "cliente": order.user.name,
+        "pedido": f"#{order.id}",
+        "loja": nome_da_loja(),
+        "total": f"R$ {order.total_price}",
+        "itens": "\n".join(f"  - {i.quantity}x {i.product_name_snapshot}" for i in order.items.all()),
+        "link": url_da_loja("/pedidos"),
+    }
+    for chave, valor in valores.items():
+        texto = texto.replace("{" + chave + "}", str(valor))
+    return texto
+
+
+def mensagem_do_status(order, status):
+    """(assunto, corpo): o modelo personalizado da loja (RF087) ou o texto padrão."""
+    from apps.modules.notifications.models import ModeloEmail
+
+    modelo = ModeloEmail.objects.filter(event=status, is_active=True).first()
+    if modelo is not None:
+        return preencher(modelo.subject, order), preencher(modelo.body, order)
+    return ASSUNTOS[status].format(id=order.id), _corpo(order, TEXTOS[status])
+
+
 def status_alterado(order, status):
     """Avisa o cliente sobre a nova situação do pedido (depois do commit)."""
     if status not in ASSUNTOS or not order.user.is_active:
         return
 
     def enviar():
-        enviar_email(order.user.email, ASSUNTOS[status].format(id=order.id), _corpo(order, TEXTOS[status]))
+        assunto, corpo = mensagem_do_status(order, status)
+        enviar_email(order.user.email, assunto, corpo)
 
     transaction.on_commit(enviar)
 

@@ -32,6 +32,7 @@ poderia liberar para si mesmo qualquer módulo (escalada de privilégio).
 | Campanhas | RF072, RF072.1, RF072.2 | Desconto automático (sem código) em produtos ou coleções, por período, em % ou valor fixo por unidade; vale o maior desconto. O preço com campanha é o `final_price` da variação, então vitrine ("de/por"), carrinho, checkout e balcão usam o mesmo valor. Desempenho: pedidos, unidades, receita e mais vendidos | `apps/modules/campaigns` |
 | Produção | RF069–RF071 | Tempo médio por produto (sugere o prazo), ordens com responsável, etapas em sequência (corte, costura...) e matéria-prima por peça. Concluir confirma a quantidade: **a peça entra e a matéria-prima sai do estoque** (tudo ou nada). "Atrasado" é calculado; atrasos aparecem no Resumo e viram notificação diária | `apps/modules/production` |
 | Clientes | RF064 | Busca, indicadores (total, novos, recorrentes), perfil em seções, regra de recorrente configurável, cupom exclusivo para um cliente | `apps/modules/crm` |
+| E-mails | RF087 | Modelos dos e-mails de cada etapa do pedido, com marcadores `{cliente}` `{pedido}` `{loja}` `{total}` `{itens}` `{link}`, pré-visualização e "restaurar padrão". Os marcadores são trocados um a um (sem `str.format`, que permitiria *template injection*) | `notifications.ModeloEmail`, `orders/notificacoes.py` |
 | Suporte | RF080, RF080.1–RF080.4, RF080.6 | Chamados da loja para a plataforma com protocolo automático (`BT-2026-000123`), conversa, busca e encerramento. A Bribatti responde no admin do domínio público e a loja recebe uma notificação. **Orçamentos (RF081):** chamado da categoria "Orçamento" recebe valor e prazo da plataforma; o dono aceita e o valor vira conta a pagar no Financeiro da loja | `apps/shared/support` |
 | Funcionários | RF033, RF082–RF086 | Cadastro com senha provisória, primeiro acesso obrigatório, cargos com módulos, desativar/reativar, nova senha, atividades (auditoria) | `apps/shared/users/funcionarios.py` |
 | Notificações (cabeçalho) | RF078 | Avisos internos por pessoa: novo pedido, estoque baixo, avaliação negativa, conta vencendo, compra sem resposta, pagamento em pedido cancelado | `apps/modules/notifications` |
@@ -87,7 +88,7 @@ mesmo aviso no mesmo dia, e apaga notificações lidas há mais de 90 dias.
 Ficaram para próximas versões, em ordem sugerida de valor:
 
 - **Campanhas dentro do estoque** (RF048), cupom exclusivo vinculado à campanha e **desempenho de cupons** (RF073.3).
-- **Anexos nos chamados** (RF080.5), **templates de e-mail** (RF087).
+- **Anexos nos chamados** (RF080.5), modelos para os demais e-mails (boas-vindas, alertas).
 - **Mais gráficos de BI** e visualizações do site (RF040.1–RF040.3), **busca global e filtros reutilizáveis** (RF028), **status
   personalizados** (RF029), **painel personalizável** (RF049, RF065).
 - **Visualizações do site** (RF040.1–RF040.3), que dependem do Google Analytics.

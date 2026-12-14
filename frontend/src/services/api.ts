@@ -445,6 +445,24 @@ export const supportApi = {
   decidirOrcamento: (id: number, accept: boolean) => post<Chamado>(`/api/v1/support/${id}/quote/`, { accept }),
 };
 
+// ------------------------------------------------------------------ modelos de e-mail (RF087)
+export interface ModeloEmail {
+  event: string;
+  label: string;
+  personalizado: boolean;
+  subject: string;
+  body: string;
+}
+
+export const emailsApi = {
+  listar: () => request<(ModeloEmail | { marcadores: string[] })[]>('/api/v1/emails/templates/'),
+  salvar: (evento: string, subject: string, body: string) =>
+    request<ModeloEmail>(`/api/v1/emails/templates/${evento}/`, { method: 'PUT', body: JSON.stringify({ subject, body }) }),
+  restaurar: (evento: string) => del<ModeloEmail>(`/api/v1/emails/templates/${evento}/`),
+  previa: (evento: string, subject: string, body: string) =>
+    post<{ subject: string; body: string }>(`/api/v1/emails/templates/${evento}/preview/`, { subject, body }),
+};
+
 export const nfeApi = {
   emit: (orderId: number) => post<Invoice>(`/api/v1/nfe/orders/${orderId}/emit/`),
   refresh: (invoiceId: number) => post<Invoice>(`/api/v1/nfe/invoices/${invoiceId}/refresh/`),
