@@ -3,7 +3,7 @@
 from decouple import Csv, config
 
 from .base import *  # noqa: F401,F403
-from .base import MIDDLEWARE, STORAGES
+from .base import EMAIL_HOST, MIDDLEWARE, STORAGES
 
 DEBUG = False
 
@@ -78,3 +78,22 @@ CACHES = {
         "TIMEOUT": 3600,
     }
 }
+
+# E-mail: com EMAIL_HOST preenchido, envia por SMTP. Sem ele, os e-mails NÃO saem: ficam só no
+# log do container (com o aviso abaixo no início), para ninguém achar que estão sendo enviados.
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default=(
+        "django.core.mail.backends.smtp.EmailBackend"
+        if EMAIL_HOST
+        else "django.core.mail.backends.console.EmailBackend"
+    ),
+)
+if EMAIL_BACKEND.endswith("console.EmailBackend"):
+    import sys
+
+    print(
+        "[email] ATENÇÃO: EMAIL_HOST não configurado. Recuperação de senha e avisos de pedido "
+        "NÃO serão enviados aos clientes (veja docs/deploy.md, seção 5.1).",
+        file=sys.stderr,
+    )
