@@ -6,7 +6,7 @@ import { User } from '../types';
 interface AuthContextValue {
   user: User | null;
   carregando: boolean;
-  login: (email: string, senha: string) => Promise<void>;
+  login: (email: string, senha: string, codigo?: string) => Promise<void>;
   logout: () => void;
   setUser: (user: User | null) => void;
 }
@@ -30,8 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setCarregando(false));
   }, []);
 
-  const login = useCallback(async (email: string, senha: string) => {
-    await authApi.login(email, senha);
+  const login = useCallback(async (email: string, senha: string, codigo?: string) => {
+    await authApi.login(email, senha, codigo);
     setUser(await authApi.me());
   }, []);
 

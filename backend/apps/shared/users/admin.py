@@ -4,7 +4,7 @@ from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
-from . import bloqueio
+from . import bloqueio, totp
 from .models import Address, AuditLog, Employee, LGPDConsent, Role, User, UserMaster
 from .tenant_jwt_views import ContaBloqueada
 
@@ -86,6 +86,13 @@ class AuditLogAdmin(admin.ModelAdmin):
 
 
 class LoginAdminProtegido(AdminAuthenticationForm):
+    otp = forms.CharField(
+        label="Código de verificação",
+        required=False,
+        max_length=6,
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
+
     def clean(self):
         email = (self.cleaned_data.get("username") or "").strip().lower()
         self.cleaned_data["username"] = email
@@ -101,6 +108,10 @@ class LoginAdminProtegido(AdminAuthenticationForm):
             if self.user_cache is None:
                 bloqueio.registrar_falha(self.request, user, email, origem="admin")
             raise
+        if totp.ativo(self.user_cache) and not totp.verificar(self.user_cache, self.cleaned_data.get("otp")):
+            bloqueio.registrar_falha(self.request, self.user_cache, email, origem="admin")
+            self.user_cache = None  # não loga
+            raise forms.ValidationError("Digite o código atual do seu app autenticador.")
         bloqueio.registrar_sucesso(self.request, self.user_cache, origem="admin")
         return dados
 

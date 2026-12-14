@@ -35,6 +35,21 @@ do documento de requisitos.
 - Redefinir também desbloqueia a conta. O cliente recebe um aviso de "sua senha foi alterada".
 - Trocar a senha logado (`POST /auth/password-change/`) exige a senha atual.
 
+## 2.1 Verificação em duas etapas (2FA)
+
+Opcional por conta e recomendada para a equipe da loja. Usa TOTP (RFC 6238), o padrão do Google
+Authenticator e similares, implementado em `apps/shared/users/totp.py` com a biblioteca padrão do Python
+e conferido contra os vetores oficiais da RFC.
+
+- **Ativar** (Minha conta): `POST /auth/2fa/setup/` gera o segredo (guardado **criptografado**) e o QR
+  code; o 2FA só passa a valer depois de `POST /auth/2fa/enable/` com um código válido.
+- **Login**: senha certa sem código → `401 {"code": "otp_required"}` e o app mostra o campo. Código errado
+  conta como tentativa falha (o bloqueio por tentativas impede chutar os 6 dígitos). Cada código vale
+  uma única vez. O `/admin/` também pede o código.
+- **Desativar** exige senha **e** código (quem roubou uma sessão aberta não consegue).
+- **Perdeu o celular?** Depois de confirmar a identidade por outro canal, o suporte da plataforma roda:
+  `python manage.py desativar_2fa --loja <schema> --email <email>` (fica na auditoria).
+
 ## 3.1 Confirmação de e-mail
 
 No cadastro o cliente recebe um link (`/confirmar-email?token=...`) com um token **assinado** pelo
@@ -80,7 +95,8 @@ de cartão do Mercado Pago (que carrega scripts e iframes do domínio dele).
 
 ## 8. Pendências conhecidas (próximos passos)
 
-- Autenticação em dois fatores para a equipe da loja.
+- Tornar a verificação em duas etapas **obrigatória** para a equipe da loja (hoje é opcional).
+- Códigos de recuperação do 2FA (hoje a recuperação é pelo suporte, com `desativar_2fa`).
 - Envio de e-mails em fila com novas tentativas (ex.: Celery). Hoje, em produção, o envio é feito numa thread: se o container reiniciar no meio, o e-mail se perde.
 - Mover os tokens do `localStorage` para cookies `HttpOnly`.
 - Política de retenção automática (apagar registros de auditoria e carrinhos antigos).

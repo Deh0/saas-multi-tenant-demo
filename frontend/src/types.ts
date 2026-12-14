@@ -18,6 +18,7 @@ export interface User {
   is_staff: boolean;
   is_tenant_staff: boolean; // faz parte da equipe desta loja? (mostra o painel)
   email_verified: boolean;
+  two_factor_enabled?: boolean;
 }
 
 export interface CouponPreview {

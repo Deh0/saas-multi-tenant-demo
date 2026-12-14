@@ -12,16 +12,22 @@ Proteções contra tentativas em massa de senha (RF002/RNF004/RNF111):
 """
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import update_last_login
 from django.db import connection
-from rest_framework import exceptions, permissions
+from rest_framework import exceptions, permissions, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenObtainSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.shared.core.throttling import LimiteDeTaxa
 
-from . import bloqueio
+from . import bloqueio, totp
 from .auditoria import registrar
 from .models import AuditLog
 
@@ -33,8 +39,20 @@ class ContaBloqueada(exceptions.AuthenticationFailed):
     default_code = "conta_bloqueada"
 
 
+class CodigoNecessario(exceptions.AuthenticationFailed):
+    """Senha certa, mas a conta tem verificação em duas etapas: o app pede o código."""
+
+    def __init__(self, mensagem="Digite o código de 6 dígitos do seu app autenticador."):
+        super().__init__({"detail": mensagem, "code": "otp_required"})
+
+
 class TenantTokenObtainPairSerializer(TokenObtainPairSerializer):
     default_error_messages = {"no_active_account": MENSAGEM_GENERICA}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Código do app autenticador (só para contas com verificação em duas etapas)
+        self.fields["otp"] = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
     @classmethod
     def get_token(cls, user):
@@ -53,13 +71,26 @@ class TenantTokenObtainPairSerializer(TokenObtainPairSerializer):
             raise ContaBloqueada()
 
         try:
-            dados = super().validate(attrs)
+            # Só confere e-mail e senha (ainda NÃO gera os tokens: falta o 2FA)
+            TokenObtainSerializer.validate(self, attrs)
         except exceptions.AuthenticationFailed:
             bloqueio.registrar_falha(request, user, email)
             raise exceptions.AuthenticationFailed(MENSAGEM_GENERICA, code="no_active_account")
 
+        if totp.ativo(self.user):
+            codigo = attrs.get("otp")
+            if not codigo:
+                raise CodigoNecessario()  # não conta como erro: é a primeira etapa
+            if not totp.verificar(self.user, codigo):
+                # Conta como tentativa errada: 6 dígitos não podem ser testados na força bruta
+                bloqueio.registrar_falha(request, self.user, email)
+                raise CodigoNecessario("Código inválido ou expirado. Confira o app e tente de novo.")
+
+        refresh = self.get_token(self.user)
+        if api_settings.UPDATE_LAST_LOGIN:
+            update_last_login(None, self.user)
         bloqueio.registrar_sucesso(request, self.user)
-        return dados
+        return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
 class TenantTokenObtainPairView(TokenObtainPairView):

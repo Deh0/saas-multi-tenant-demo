@@ -13,6 +13,9 @@ from .views import (
     PrivacyView,
     RegisterView,
     ResendVerificationView,
+    TwoFactorDisableView,
+    TwoFactorEnableView,
+    TwoFactorSetupView,
     VerifyEmailView,
 )
 
@@ -39,5 +42,9 @@ urlpatterns = [
     path("password-change/", ChangePasswordView.as_view(), name="password_change"),
     path("verify-email/", VerifyEmailView.as_view(), name="verify_email"),
     path("verify-email/resend/", ResendVerificationView.as_view(), name="verify_email_resend"),
+    # Verificação em duas etapas (app autenticador)
+    path("2fa/setup/", TwoFactorSetupView.as_view(), name="2fa_setup"),
+    path("2fa/enable/", TwoFactorEnableView.as_view(), name="2fa_enable"),
+    path("2fa/disable/", TwoFactorDisableView.as_view(), name="2fa_disable"),
     path("audit/", AuditLogView.as_view(), name="audit"),
 ]

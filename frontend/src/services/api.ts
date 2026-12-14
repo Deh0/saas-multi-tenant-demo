@@ -175,8 +175,8 @@ function query(params: Record<string, string | number | undefined>) {
 // ------------------------------------------------------------------ endpoints
 
 export const authApi = {
-  async login(email: string, password: string) {
-    const dados = await post<{ access: string; refresh: string }>('/api/v1/auth/token/', { email, password });
+  async login(email: string, password: string, otp?: string) {
+    const dados = await post<{ access: string; refresh: string }>('/api/v1/auth/token/', { email, password, otp });
     tokens.save(dados.access, dados.refresh);
   },
   register: (dados: {
@@ -196,6 +196,11 @@ export const authApi = {
   exportMyData: () => request<unknown>('/api/v1/auth/me/export/'),
   deleteAccount: (password: string) => post<void>('/api/v1/auth/me/delete/', { password }),
   me: () => request<User>('/api/v1/auth/me/'),
+  // Verificação em duas etapas (app autenticador)
+  setup2fa: () => post<{ secret: string; otpauth_url: string }>('/api/v1/auth/2fa/setup/'),
+  enable2fa: (code: string) => post<{ detail: string }>('/api/v1/auth/2fa/enable/', { code }),
+  disable2fa: (password: string, code: string) =>
+    post<{ detail: string }>('/api/v1/auth/2fa/disable/', { password, code }),
   confirmarEmail: (token: string) => post<{ detail: string }>('/api/v1/auth/verify-email/', { token }),
   reenviarConfirmacao: () => post<{ detail: string }>('/api/v1/auth/verify-email/resend/'),
   // Recuperação de senha: a resposta é sempre a mesma, exista a conta ou não

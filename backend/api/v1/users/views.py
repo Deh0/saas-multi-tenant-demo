@@ -6,9 +6,10 @@ from rest_framework.generics import CreateAPIView, ListAPIView, RetrieveUpdateAP
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.shared.core.emails import nome_da_loja
 from apps.shared.core.permissions import IsTenantStaff
 from apps.shared.core.throttling import LimiteDeTaxa
-from apps.shared.users import lgpd, senhas, verificacao_email
+from apps.shared.users import lgpd, senhas, totp, verificacao_email
 from apps.shared.users.auditoria import registrar
 from apps.shared.users.models import AuditLog
 
@@ -229,3 +230,60 @@ class ResendVerificationView(APIView):
             return Response({"detail": "Seu e-mail já está confirmado."})
         verificacao_email.enviar_confirmacao(request.user)
         return Response({"detail": f"Enviamos um novo link para {request.user.email}."})
+
+
+# ------------------------------------------------------------------ verificação em duas etapas
+
+
+class TwoFactorSetupView(APIView):
+    """POST: gera um segredo novo (ainda NÃO ativa). Devolve a chave e o endereço do QR code."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if totp.ativo(user):
+            return Response({"detail": "A verificação em duas etapas já está ativa."}, status=400)
+        user.totp_secret = totp.novo_segredo()
+        user.totp_last_step = None
+        user.save(update_fields=["totp_secret", "totp_last_step"])
+        url = totp.uri_de_configuracao(user.totp_secret, user.email, nome_da_loja())
+        return Response({"secret": user.totp_secret, "otpauth_url": url})
+
+
+class TwoFactorEnableView(APIView):
+    """POST {"code"}: confirma que o app autenticador gera os códigos certos e ativa."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LimiteDeTaxa]
+    throttle_scope = "senha"
+
+    def post(self, request):
+        user = request.user
+        if totp.ativo(user) or not user.totp_secret:
+            return Response({"detail": "Comece pela configuração (gerar o QR code)."}, status=400)
+        if not totp.verificar(user, request.data.get("code"), salvar=False):
+            return Response({"code": ["Código inválido. Confira a hora do celular e tente de novo."]}, status=400)
+        totp.ativar(user)
+        registrar(request, AuditLog.DOIS_FATORES_ATIVADO)
+        return Response({"detail": "Verificação em duas etapas ativada."})
+
+
+class TwoFactorDisableView(APIView):
+    """POST {"password", "code"}: desativa. Exige senha E código (quem roubou a sessão não consegue)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LimiteDeTaxa]
+    throttle_scope = "senha"
+
+    def post(self, request):
+        user = request.user
+        if not totp.ativo(user):
+            return Response({"detail": "A verificação em duas etapas não está ativa."}, status=400)
+        if not user.check_password(request.data.get("password") or ""):
+            return Response({"password": ["Senha incorreta."]}, status=400)
+        if not totp.verificar(user, request.data.get("code")):
+            return Response({"code": ["Código inválido."]}, status=400)
+        totp.desativar(user)
+        registrar(request, AuditLog.DOIS_FATORES_DESATIVADO)
+        return Response({"detail": "Verificação em duas etapas desativada."})

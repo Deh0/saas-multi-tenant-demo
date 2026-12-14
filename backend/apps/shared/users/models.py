@@ -7,6 +7,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.shared.core.fields import EncryptedTextField
+
 STATUS_CHOICES = [
     ("active", _("Ativo")),
     ("inactive", _("Inativo")),
@@ -70,6 +72,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     email_verified_at = models.DateTimeField(_("E-mail verificado em"), null=True, blank=True)
     failed_login_attempts = models.PositiveSmallIntegerField(_("Tentativas de login falhas"), default=0)
     locked_until = models.DateTimeField(_("Bloqueado até"), null=True, blank=True)
+
+    # Verificação em duas etapas (TOTP, apps/shared/users/totp.py). O segredo fica
+    # criptografado no banco; o 2FA só vale depois de confirmado (totp_enabled_at).
+    totp_secret = EncryptedTextField(_("Segredo do 2FA"), blank=True, default="")
+    totp_enabled_at = models.DateTimeField(_("2FA ativado em"), null=True, blank=True)
+    # Último intervalo de 30 s aceito: o mesmo código não pode ser usado duas vezes
+    totp_last_step = models.BigIntegerField(_("Último código 2FA usado"), null=True, blank=True)
 
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
@@ -302,6 +311,8 @@ class AuditLog(models.Model):
     PEDIDO_STATUS = "pedido_status"
     NFE = "nfe"
     EMAIL_CONFIRMADO = "email_confirmado"
+    DOIS_FATORES_ATIVADO = "2fa_ativado"
+    DOIS_FATORES_DESATIVADO = "2fa_desativado"
 
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Usuário")

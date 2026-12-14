@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Navigate, useNavigate } from 'react-router-dom';
 
 import Mensagem from '../components/Mensagem';
@@ -18,6 +19,7 @@ export default function MinhaConta() {
       {!user.email_verified && <AvisoEmailNaoConfirmado />}
       <DadosPessoais />
       <TrocarSenha />
+      <DoisFatores />
       <Privacidade />
       <ExcluirConta />
     </div>
@@ -163,6 +165,110 @@ function TrocarSenha() {
         <Mensagem tipo="sucesso" texto={sucesso} />
         <button type="submit">Trocar senha</button>
       </form>
+    </section>
+  );
+}
+
+// Verificação em duas etapas: além da senha, um código de 6 dígitos do app autenticador.
+function DoisFatores() {
+  const { user, setUser } = useAuth();
+  const [config, setConfig] = useState<{ secret: string; otpauth_url: string } | null>(null);
+  const [codigo, setCodigo] = useState('');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState<string | null>(null);
+  const ativo = Boolean(user?.two_factor_enabled);
+
+  const acao = async (fn: () => Promise<{ detail: string }>, novoEstado: boolean) => {
+    setErro(null);
+    try {
+      setSucesso((await fn()).detail);
+      if (user) setUser({ ...user, two_factor_enabled: novoEstado });
+      setConfig(null);
+      setCodigo('');
+      setSenha('');
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  const iniciar = async () => {
+    setErro(null);
+    setSucesso(null);
+    try {
+      setConfig(await authApi.setup2fa());
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  const campoCodigo = (
+    <label>
+      Código de 6 dígitos do app
+      <input
+        required
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        value={codigo}
+        onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
+      />
+    </label>
+  );
+
+  return (
+    <section>
+      <h2>Verificação em duas etapas</h2>
+      <p>
+        {ativo
+          ? 'Ativa: para entrar, além da senha, é preciso o código do seu app autenticador.'
+          : 'Proteja sua conta: além da senha, peça um código do app autenticador do celular (Google Authenticator, Microsoft Authenticator...). Recomendado para a equipe da loja.'}
+      </p>
+      {!ativo && !config && (
+        <button type="button" onClick={iniciar}>
+          Ativar
+        </button>
+      )}
+      {!ativo && config && (
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            acao(() => authApi.enable2fa(codigo), true);
+          }}
+        >
+          <p>1. No app autenticador, leia o QR code (ou digite a chave):</p>
+          <QRCodeSVG value={config.otpauth_url} size={176} marginSize={2} title="QR code da verificação em duas etapas" />
+          <code className="chave-2fa">{config.secret}</code>
+          <p>2. Digite o código que aparece no app para confirmar:</p>
+          {campoCodigo}
+          <button type="submit">Confirmar e ativar</button>
+        </form>
+      )}
+      {ativo && (
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            acao(() => authApi.disable2fa(senha, codigo), false);
+          }}
+        >
+          <label>
+            Senha
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+          </label>
+          {campoCodigo}
+          <button type="submit" className="secundario">
+            Desativar
+          </button>
+        </form>
+      )}
+      <Mensagem texto={erro} />
+      <Mensagem tipo="sucesso" texto={sucesso} />
     </section>
   );
 }

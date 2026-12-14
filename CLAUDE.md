@@ -80,6 +80,7 @@ O access dura 15 min; `POST /api/v1/auth/token/refresh/` devolve access **e refr
 ## Segurança e LGPD (guia em `docs/seguranca-lgpd.md`)
 
 - Ações sensíveis vão para a trilha de auditoria com `registrar(request, AuditLog.ACAO, ...)` (`apps/shared/users/auditoria.py`). O `AuditLog` é imutável.
+- Verificação em duas etapas (TOTP) em `apps/shared/users/totp.py`; o login (API e `/admin/`) pede o código de quem ativou. Recuperação: `manage.py desativar_2fa`.
 - Rotas públicas sensíveis usam `LimiteDeTaxa` + `throttle_scope` (taxas em `LIMITES_DE_TAXA`). O login bloqueia a conta após `LOGIN_MAX_TENTATIVAS` e responde sempre a mesma mensagem.
 - E-mails: `apps/shared/core/emails.py` (`enviar_email`, `url_da_loja`). Links sempre com o domínio da loja salvo no banco, **nunca** com o Host da requisição. E-mails de pedido usam `transaction.on_commit` (`apps/modules/orders/notificacoes.py`).
 - Direitos do titular em `apps/shared/users/lgpd.py`: consentimentos (com IP e versão), exportação e exclusão por **anonimização** (pedidos e dados fiscais são mantidos). Dado pessoal novo em um model precisa entrar em `exportar_dados` e `excluir_conta`.

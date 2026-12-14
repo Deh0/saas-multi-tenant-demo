@@ -13,6 +13,7 @@ class UserSerializer(serializers.ModelSerializer):
     # frontend para mostrar ou esconder o painel do lojista).
     is_tenant_staff = serializers.SerializerMethodField()
     email_verified = serializers.SerializerMethodField()
+    two_factor_enabled = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
@@ -26,8 +27,12 @@ class UserSerializer(serializers.ModelSerializer):
             "is_staff",
             "is_tenant_staff",
             "email_verified",
+            "two_factor_enabled",
         ]
-        read_only_fields = ["id", "is_staff", "is_tenant_staff", "email_verified"]
+        read_only_fields = ["id", "is_staff", "is_tenant_staff", "email_verified", "two_factor_enabled"]
+
+    def get_two_factor_enabled(self, obj):
+        return obj.totp_enabled_at is not None
 
     def get_email_verified(self, obj):
         return obj.email_verified_at is not None

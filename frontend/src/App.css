@@ -144,3 +144,4 @@ button.perigo { background: #b42318; }
 td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .exportar { display: flex; align-items: flex-end; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .exportar label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
+.chave-2fa { display: block; font-size: 0.85rem; letter-spacing: 0.08em; word-break: break-all; background: var(--cor-fundo); padding: 0.4rem 0.6rem; border-radius: 6px; }
