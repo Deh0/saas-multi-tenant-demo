@@ -11,6 +11,7 @@ do documento de requisitos.
 | Mensagem genérica | E-mail inexistente e senha errada recebem a mesma resposta: ninguém descobre quais e-mails têm conta. | `tenant_jwt_views.py` |
 | Bloqueio por tentativas | Após `LOGIN_MAX_TENTATIVAS` (5) erros, a conta fica bloqueada por `LOGIN_BLOQUEIO_MINUTOS` (15). Nem a senha certa entra nesse período. | `tenant_jwt_views.py` |
 | Limite por IP | 10 tentativas de login por minuto, 10 cadastros e 5 pedidos de senha por hora por IP. Acima disso: HTTP 429. | `core/throttling.py`, `LIMITES_DE_TAXA` |
+| Login do /admin/ | O formulário de login do admin usa a mesma regra de bloqueio, o mesmo limite por IP e a mesma auditoria (`details.origem = "admin"`). | `users/bloqueio.py`, `users/admin.py` |
 | IP real | Atrás de Cloudflare + nginx, o IP do visitante vem do `X-Forwarded-For`, contando `NUM_PROXIES` a partir da direita (os valores à esquerda podem ser forjados). | `users/auditoria.py` |
 
 ## 2. Sessão (JWT)

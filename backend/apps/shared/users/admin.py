@@ -1,8 +1,12 @@
+from django import forms
 from django.contrib import admin
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
+from . import bloqueio
 from .models import Address, AuditLog, Employee, LGPDConsent, Role, User, UserMaster
+from .tenant_jwt_views import ContaBloqueada
 
 
 class UserCreateForm(UserCreationForm):
@@ -74,3 +78,31 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# ------------------------------------------------------------------ login do /admin/
+# O admin tem o próprio formulário de login. Sem isto, ele seria uma porta sem o bloqueio
+# por tentativas e sem o limite por IP que a API tem.
+
+
+class LoginAdminProtegido(AdminAuthenticationForm):
+    def clean(self):
+        email = (self.cleaned_data.get("username") or "").strip().lower()
+        self.cleaned_data["username"] = email
+        if bloqueio.excedeu_limite_por_ip(self.request):
+            raise forms.ValidationError("Muitas tentativas. Aguarde um minuto e tente novamente.")
+        user = User.objects.filter(email=email).first()
+        if user is not None and user.is_locked:
+            raise forms.ValidationError(str(ContaBloqueada.default_detail))
+        try:
+            dados = super().clean()
+        except forms.ValidationError:
+            # Só conta como senha errada se a senha não bateu (e não, por exemplo, "não é staff")
+            if self.user_cache is None:
+                bloqueio.registrar_falha(self.request, user, email, origem="admin")
+            raise
+        bloqueio.registrar_sucesso(self.request, self.user_cache, origem="admin")
+        return dados
+
+
+admin.site.login_form = LoginAdminProtegido

@@ -107,3 +107,44 @@ class AuditoriaTests(LojaTestCase):
             },
         )
         self.assertTrue(AuditLog.objects.filter(action=AuditLog.CADASTRO, user_email="nova@email.com").exists())
+
+
+class LoginDoAdminTests(LojaTestCase):
+    """O /admin/ é outra porta de entrada com senha: precisa da mesma proteção da API."""
+
+    def entrar_no_admin(self, senha, **extra):
+        from django.test import Client
+
+        cliente = Client(HTTP_HOST=self.get_test_tenant_domain())
+        return cliente.post(
+            "/admin/login/?next=/admin/", {"username": "dono@lojateste.com", "password": senha}, **extra
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.dono.is_staff = True
+        self.dono.save()
+
+    @override_settings(LOGIN_MAX_TENTATIVAS=3)
+    def test_bloqueia_apos_tentativas_e_registra_auditoria(self):
+        for _ in range(3):
+            self.assertEqual(self.entrar_no_admin("errada").status_code, 200)  # volta ao formulário
+
+        resposta = self.entrar_no_admin("senha-forte-123")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Muitas tentativas")
+        self.dono.refresh_from_db()
+        self.assertTrue(self.dono.is_locked)
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.CONTA_BLOQUEADA, details__origem="admin").exists())
+
+    def test_login_certo_entra_e_fica_auditado(self):
+        resposta = self.entrar_no_admin("senha-forte-123")
+        self.assertEqual(resposta.status_code, 302)
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.LOGIN, details__origem="admin").exists())
+
+    @override_settings(LIMITES_DE_TAXA={"login": "2/min"})
+    def test_limite_por_ip(self):
+        self.entrar_no_admin("errada")
+        self.entrar_no_admin("errada")
+        self.assertContains(self.entrar_no_admin("senha-forte-123"), "Aguarde um minuto")

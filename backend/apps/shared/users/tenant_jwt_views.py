@@ -11,12 +11,8 @@ Proteções contra tentativas em massa de senha (RF002/RNF004/RNF111):
 - toda tentativa fica na trilha de auditoria (AuditLog).
 """
 
-from datetime import timedelta
-
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.utils import timezone
 from rest_framework import exceptions, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,6 +21,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.shared.core.throttling import LimiteDeTaxa
 
+from . import bloqueio
 from .auditoria import registrar
 from .models import AuditLog
 
@@ -58,28 +55,11 @@ class TenantTokenObtainPairSerializer(TokenObtainPairSerializer):
         try:
             dados = super().validate(attrs)
         except exceptions.AuthenticationFailed:
-            self._registrar_falha(request, user, email)
+            bloqueio.registrar_falha(request, user, email)
             raise exceptions.AuthenticationFailed(MENSAGEM_GENERICA, code="no_active_account")
 
-        if self.user.failed_login_attempts or self.user.locked_until:
-            self.user.failed_login_attempts = 0
-            self.user.locked_until = None
-            self.user.save(update_fields=["failed_login_attempts", "locked_until"])
-        registrar(request, AuditLog.LOGIN, user=self.user)
+        bloqueio.registrar_sucesso(request, self.user)
         return dados
-
-    def _registrar_falha(self, request, user, email):
-        if user is None:
-            registrar(request, AuditLog.LOGIN_FALHOU, email=email, motivo="email_inexistente")
-            return
-        user.failed_login_attempts += 1
-        if user.failed_login_attempts >= settings.LOGIN_MAX_TENTATIVAS:
-            user.locked_until = timezone.now() + timedelta(minutes=settings.LOGIN_BLOQUEIO_MINUTOS)
-            user.failed_login_attempts = 0
-            registrar(request, AuditLog.CONTA_BLOQUEADA, user=user, minutos=settings.LOGIN_BLOQUEIO_MINUTOS)
-        else:
-            registrar(request, AuditLog.LOGIN_FALHOU, user=user, motivo="senha_incorreta")
-        user.save(update_fields=["failed_login_attempts", "locked_until"])
 
 
 class TenantTokenObtainPairView(TokenObtainPairView):
