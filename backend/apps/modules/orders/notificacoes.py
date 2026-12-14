@@ -25,7 +25,10 @@ TEXTOS = {
     "in_production": "O seu pedido está sendo preparado.",
     "ready_to_ship": "O seu pedido está pronto e será enviado (ou já pode ser retirado) em breve.",
     "shipped": "O seu pedido foi enviado.",
-    "delivered": "O seu pedido foi entregue. Obrigado pela compra!",
+    "delivered": (
+        "O seu pedido foi entregue. Obrigado pela compra!\n"
+        "Gostou? Conte para outros clientes: avalie os produtos em Meus pedidos."
+    ),
     "canceled": (
         "O seu pedido foi cancelado. Se o pagamento já tinha sido feito, o valor será devolvido "
         "pelo mesmo meio de pagamento (no cartão, o estorno pode levar até duas faturas)."
