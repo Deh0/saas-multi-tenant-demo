@@ -93,7 +93,24 @@ strict-origin-when-cross-origin`, `Permissions-Policy` sem câmera, microfone ou
 `server_tokens off`. Não há Content-Security-Policy rígida por enquanto, para não quebrar o formulário
 de cartão do Mercado Pago (que carrega scripts e iframes do domínio dele).
 
-## 8. Pendências conhecidas (próximos passos)
+## 8. Dependências com falhas conhecidas
+
+Bibliotecas também têm falhas de segurança descobertas com o tempo. Uma vez por mês (e antes de cada
+lançamento), dentro de `backend/`:
+
+```bash
+pip install pip-audit
+```
+
+```bash
+pip-audit -r requirements/base.txt -r requirements/production.txt
+```
+
+Atualize o que aparecer (prefira versões de correção, como 5.2.19 → 5.2.20) e rode o `pytest`.
+No frontend, `npm audit` aponta principalmente o `react-scripts` (ferramentas de build): isso não vai
+para o navegador do cliente, porque o nginx serve só os arquivos já compilados.
+
+## 9. Pendências conhecidas (próximos passos)
 
 - Tornar a verificação em duas etapas **obrigatória** para a equipe da loja (hoje é opcional).
 - Códigos de recuperação do 2FA (hoje a recuperação é pelo suporte, com `desativar_2fa`).
