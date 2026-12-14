@@ -245,3 +245,9 @@ fieldset.escolhas legend { font-size: 0.85rem; color: var(--cor-suave); }
 .marcador { background: var(--cor-fundo); padding: 0.05rem 0.35rem; border-radius: 4px; margin-right: 0.3rem; font-size: 0.85rem; }
 .previa-email { border: 1px dashed var(--cor-borda); border-radius: var(--raio); padding: 0.7rem 0.9rem; margin-top: 0.8rem; background: #fcfcfd; }
 .previa-email pre { white-space: pre-wrap; font-family: inherit; margin: 0.4rem 0 0; }
+.grupos-abas { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--cor-borda); }
+.grupo-abas { display: flex; flex-direction: column; }
+.grupo-rotulo { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cor-suave); padding-left: 0.5rem; }
+.grupos-abas .abas { border-bottom: 0; margin-bottom: 0; gap: 0.1rem; }
+.grupos-abas .abas button { padding: 0.45rem 0.6rem; }
+button.nao-imprimir { margin-right: 1rem; margin-bottom: 0.6rem; }

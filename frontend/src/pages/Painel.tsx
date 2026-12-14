@@ -60,13 +60,25 @@ export default function Painel() {
   return (
     <section>
       <h1>Painel da loja</h1>
-      <div className="abas" role="tablist">
-        {abasVisiveis.map((a) => (
-          <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {ROTULO_ABA[a]}
-          </button>
-        ))}
-      </div>
+      {/* Abas agrupadas por área: com o ERP completo, uma faixa única ficaria confusa */}
+      <nav className="grupos-abas" aria-label="Áreas do painel">
+        {GRUPOS_DE_ABAS.map(([grupo, abasDoGrupo]) => {
+          const visiveis = abasDoGrupo.filter((a) => abasVisiveis.includes(a));
+          if (visiveis.length === 0) return null;
+          return (
+            <div key={grupo} className="grupo-abas">
+              <span className="grupo-rotulo">{grupo}</span>
+              <div className="abas" role="tablist" aria-label={grupo}>
+                {visiveis.map((a) => (
+                  <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+                    {ROTULO_ABA[a]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
       {aba === 'resumo' && <AbaResumo />}
       {aba === 'balcao' && <Balcao />}
       {aba === 'produtos' && <AbaProdutos />}
@@ -88,6 +100,13 @@ export default function Painel() {
     </section>
   );
 }
+
+const GRUPOS_DE_ABAS: [string, Aba[]][] = [
+  ['Vendas', ['resumo', 'balcao', 'pedidos', 'pagamentos']],
+  ['Catálogo', ['produtos', 'estoque', 'campanhas', 'cupons', 'avaliacoes']],
+  ['Gestão', ['clientes', 'financeiro', 'compras', 'producao', 'funcionarios']],
+  ['Loja', ['loja', 'emails', 'configuracoes', 'suporte']],
+];
 
 // Abas que pertencem a um módulo do ERP (as demais são da equipe em geral)
 const MODULO_DA_ABA: Partial<Record<Aba, string>> = { financeiro: 'financeiro', pagamentos: 'financeiro', compras: 'compras', clientes: 'clientes', producao: 'producao' };
