@@ -44,6 +44,19 @@ export interface Coupon {
   is_active: boolean;
 }
 
+export interface SalesSummary {
+  dias: number;
+  receita: string;
+  receita_anterior: string;
+  pedidos: number;
+  pedidos_anterior: number;
+  ticket_medio: string;
+  a_enviar: number;
+  aguardando_pagamento: number;
+  mais_vendidos: { produto: string; quantidade: number; receita: string }[];
+  estoque_baixo: { produto: string; disponivel: number; minimo: number }[];
+}
+
 export interface StoreInfo {
   name: string; // nome fantasia (ou razão social, se não houver)
   corporate_name: string;

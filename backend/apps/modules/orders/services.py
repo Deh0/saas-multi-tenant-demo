@@ -309,3 +309,68 @@ def expirar_pedidos_nao_pagos(horas=None):
         except RegraDeNegocio:
             pass  # o pedido mudou de status no meio do caminho (ex.: acabou de ser pago)
     return total
+
+
+# ---------------------------------------------------------------- resumo de vendas (painel)
+
+# Pedidos que viraram venda: o pagamento foi confirmado (e o pedido seguiu adiante)
+STATUS_VENDIDOS = [PAGO, "in_production", "ready_to_ship", "shipped", "delivered"]
+STATUS_A_ENVIAR = [PAGO, "in_production", "ready_to_ship"]
+
+
+def _totais(inicio, fim):
+    from django.db.models import Count, Sum
+
+    dados = Order.objects.filter(status__in=STATUS_VENDIDOS, created_at__gte=inicio, created_at__lt=fim).aggregate(
+        receita=Sum("total_price"), pedidos=Count("id")
+    )
+    return dados["receita"] or Decimal("0.00"), dados["pedidos"]
+
+
+def resumo_de_vendas(dias=30):
+    """Números do painel da loja nos últimos `dias`, comparados com os `dias` anteriores.
+
+    A data da venda é a data do pedido (created_at): o pagamento costuma sair no mesmo dia.
+    """
+    from django.db.models import F, Sum
+
+    from apps.modules.inventory.models import Stock
+
+    agora = timezone.now()
+    inicio = agora - timedelta(days=dias)
+    receita, pedidos = _totais(inicio, agora)
+    receita_anterior, pedidos_anterior = _totais(inicio - timedelta(days=dias), inicio)
+
+    mais_vendidos = (
+        OrderItem.objects.filter(order__status__in=STATUS_VENDIDOS, order__created_at__gte=inicio)
+        .values("product_name_snapshot")
+        .annotate(quantidade=Sum("quantity"), receita=Sum("subtotal"))
+        .order_by("-quantidade", "product_name_snapshot")[:5]
+    )
+    estoque_baixo = (
+        Stock.objects.filter(minimum_quantity__gt=0, quantity__lte=F("reserved_quantity") + F("minimum_quantity"))
+        .select_related("product_variant__product")
+        .order_by("product_variant__product__name")[:10]
+    )
+    return {
+        "dias": dias,
+        "receita": str(receita),
+        "receita_anterior": str(receita_anterior),
+        "pedidos": pedidos,
+        "pedidos_anterior": pedidos_anterior,
+        "ticket_medio": str((receita / pedidos).quantize(Decimal("0.01")) if pedidos else Decimal("0.00")),
+        "a_enviar": Order.objects.filter(status__in=STATUS_A_ENVIAR).count(),
+        "aguardando_pagamento": Order.objects.filter(status=AGUARDANDO_PAGAMENTO).count(),
+        "mais_vendidos": [
+            {"produto": m["product_name_snapshot"], "quantidade": m["quantidade"], "receita": str(m["receita"])}
+            for m in mais_vendidos
+        ],
+        "estoque_baixo": [
+            {
+                "produto": str(s.product_variant),
+                "disponivel": s.available_quantity,
+                "minimo": s.minimum_quantity,
+            }
+            for s in estoque_baixo
+        ],
+    }

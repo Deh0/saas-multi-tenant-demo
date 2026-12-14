@@ -1,0 +1,55 @@
+from datetime import timedelta
+
+from django.utils import timezone
+
+from apps.modules.catalog.models import Product
+from apps.modules.inventory import services as estoque
+from apps.modules.orders.models import Order
+from apps.shared.core.testing import LojaTestCase
+
+URL = "/api/v1/orders/summary/"
+
+
+class ResumoDeVendasTests(LojaTestCase):
+    def pedido(self, total, status="payment_confirmed", dias_atras=1, produto="Caneca", quantidade=1):
+        order = Order.objects.create(user=self.cliente, subtotal_price=total, total_price=total, status=status)
+        Order.objects.filter(pk=order.pk).update(created_at=timezone.now() - timedelta(days=dias_atras))
+        caneca = Product.objects.get_or_create(
+            name=produto, defaults={"sku": produto, "slug": produto.lower(), "price": 1}
+        )[0]
+        order.items.create(
+            product_variant=estoque.variacao_padrao(caneca),
+            quantity=quantidade,
+            unit_price=total,
+            subtotal=total,
+            product_name_snapshot=produto,
+        )
+        return order
+
+    def test_numeros_do_periodo_e_comparacao(self):
+        self.pedido(100, quantidade=3)
+        self.pedido(50, status="delivered", produto="Prato")
+        self.pedido(999, status="awaiting_payment")  # não é venda
+        self.pedido(999, status="canceled")  # não é venda
+        self.pedido(80, dias_atras=40)  # período anterior
+
+        dados = self.cliente_api(self.dono).get(URL).data
+
+        self.assertEqual((dados["receita"], dados["pedidos"], dados["ticket_medio"]), ("150.00", 2, "75.00"))
+        self.assertEqual((dados["receita_anterior"], dados["pedidos_anterior"]), ("80.00", 1))
+        # "A enviar" não depende do período: o pedido antigo também está pago e parado
+        self.assertEqual((dados["a_enviar"], dados["aguardando_pagamento"]), (2, 1))
+        self.assertEqual(dados["mais_vendidos"][0], {"produto": "Caneca", "quantidade": 3, "receita": "100.00"})
+
+    def test_estoque_baixo(self):
+        prato = Product.objects.create(name="Prato", sku="P", slug="prato", price=10)
+        variante = estoque.variacao_padrao(prato)
+        estoque.movimentar(variante, "entry", 2)
+        estoque.obter_estoque(variante).__class__.objects.filter(product_variant=variante).update(minimum_quantity=3)
+
+        dados = self.cliente_api(self.dono).get(URL).data
+
+        self.assertEqual([(e["disponivel"], e["minimo"]) for e in dados["estoque_baixo"]], [(2, 3)])
+
+    def test_so_a_equipe(self):
+        self.assertEqual(self.cliente_api(self.cliente).get(URL).status_code, 403)

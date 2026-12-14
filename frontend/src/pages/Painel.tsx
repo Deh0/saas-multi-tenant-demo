@@ -17,16 +17,16 @@ import {
   STATUS_NFE,
   STATUS_PEDIDO,
 } from '../services/api';
-import { Category, Coupon, Order, Product, Stock, StoreSettings } from '../types';
+import { Category, Coupon, Order, Product, SalesSummary, Stock, StoreSettings } from '../types';
 
-type Aba = 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
 // menu aqui é apenas uma questão de usabilidade.
 export default function Painel() {
   const { user, carregando } = useAuth();
-  const [aba, setAba] = useState<Aba>('produtos');
+  const [aba, setAba] = useState<Aba>('resumo');
 
   if (carregando) return <p>Carregando...</p>;
   if (!user?.is_tenant_staff) return <Navigate to="/" />;
@@ -35,12 +35,13 @@ export default function Painel() {
     <section>
       <h1>Painel da loja</h1>
       <div className="abas" role="tablist">
-        {(['produtos', 'estoque', 'pedidos', 'cupons', 'loja', 'configuracoes'] as Aba[]).map((a) => (
+        {(['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'loja', 'configuracoes'] as Aba[]).map((a) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ROTULO_ABA[a]}
           </button>
         ))}
       </div>
+      {aba === 'resumo' && <AbaResumo />}
       {aba === 'produtos' && <AbaProdutos />}
       {aba === 'estoque' && <AbaEstoque />}
       {aba === 'pedidos' && <AbaPedidos />}
@@ -52,6 +53,7 @@ export default function Painel() {
 }
 
 const ROTULO_ABA: Record<Aba, string> = {
+  resumo: 'Resumo',
   produtos: 'Produtos',
   estoque: 'Estoque',
   pedidos: 'Pedidos',
@@ -880,7 +882,7 @@ function AbaCupons() {
         <button type="submit">Criar cupom</button>
       </form>
 
-      <table>
+      <table className="tabela">
         <thead>
           <tr>
             <th>Código</th>
@@ -918,6 +920,128 @@ function AbaCupons() {
         </tbody>
       </table>
       {cupons.length === 0 && <p>Nenhum cupom ainda.</p>}
+    </div>
+  );
+}
+
+// Variação em relação ao período anterior. Seta + texto: a direção nunca depende só da cor.
+function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
+  if (anterior === 0) return <span className="variacao">sem dados do período anterior</span>;
+  const pct = ((atual - anterior) / anterior) * 100;
+  const sentido = pct > 0 ? 'sobe' : pct < 0 ? 'desce' : 'igual';
+  const seta = pct > 0 ? '▲' : pct < 0 ? '▼' : '■';
+  return (
+    <span className={`variacao ${sentido}`}>
+      {seta} {pct > 0 ? '+' : ''}
+      {pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs. anterior
+    </span>
+  );
+}
+
+function Indicador({ rotulo, valor, children }: { rotulo: string; valor: string; children?: React.ReactNode }) {
+  return (
+    <div className="indicador">
+      <span className="rotulo">{rotulo}</span>
+      <strong className="valor">{valor}</strong>
+      {children}
+    </div>
+  );
+}
+
+function AbaResumo() {
+  const [dias, setDias] = useState(30);
+  const [resumo, setResumo] = useState<SalesSummary | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    setErro(null);
+    ordersApi
+      .summary(dias)
+      .then(setResumo)
+      .catch((e) => setErro((e as Error).message));
+  }, [dias]);
+
+  if (erro) return <Mensagem texto={erro} />;
+  if (!resumo) return <p>Carregando...</p>;
+
+  return (
+    <div className="painel-resumo">
+      <label className="periodo">
+        Período
+        <select value={dias} onChange={(e) => setDias(Number(e.target.value))}>
+          <option value={7}>Últimos 7 dias</option>
+          <option value={30}>Últimos 30 dias</option>
+          <option value={90}>Últimos 90 dias</option>
+          <option value={365}>Últimos 12 meses</option>
+        </select>
+      </label>
+
+      <div className="indicadores">
+        <Indicador rotulo="Vendas" valor={formatarPreco(resumo.receita)}>
+          <Variacao atual={Number(resumo.receita)} anterior={Number(resumo.receita_anterior)} />
+        </Indicador>
+        <Indicador rotulo="Pedidos pagos" valor={resumo.pedidos.toLocaleString('pt-BR')}>
+          <Variacao atual={resumo.pedidos} anterior={resumo.pedidos_anterior} />
+        </Indicador>
+        <Indicador rotulo="Ticket médio" valor={formatarPreco(resumo.ticket_medio)} />
+        <Indicador rotulo="A enviar" valor={resumo.a_enviar.toLocaleString('pt-BR')}>
+          <span className="variacao">pagos e ainda não enviados</span>
+        </Indicador>
+        <Indicador rotulo="Aguardando pagamento" valor={resumo.aguardando_pagamento.toLocaleString('pt-BR')} />
+      </div>
+
+      <div className="resumo-tabelas">
+        <section>
+          <h2>Mais vendidos</h2>
+          {resumo.mais_vendidos.length === 0 ? (
+            <p>Nenhuma venda no período.</p>
+          ) : (
+            <table className="tabela">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th className="numero">Unidades</th>
+                  <th className="numero">Receita</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumo.mais_vendidos.map((m) => (
+                  <tr key={m.produto}>
+                    <td>{m.produto}</td>
+                    <td className="numero">{m.quantidade}</td>
+                    <td className="numero">{formatarPreco(m.receita)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <section>
+          <h2>Estoque baixo</h2>
+          {resumo.estoque_baixo.length === 0 ? (
+            <p>Nenhum produto no estoque mínimo.</p>
+          ) : (
+            <table className="tabela">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th className="numero">Disponível</th>
+                  <th className="numero">Mínimo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumo.estoque_baixo.map((e) => (
+                  <tr key={e.produto}>
+                    <td>{e.produto}</td>
+                    <td className="numero">{e.disponivel}</td>
+                    <td className="numero">{e.minimo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

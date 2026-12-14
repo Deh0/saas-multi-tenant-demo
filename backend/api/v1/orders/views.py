@@ -156,6 +156,15 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             return erro(str(e))
         return Response(OrderSerializer(order).data)
 
+    @action(detail=False, methods=["get"], url_path="summary", permission_classes=[IsTenantStaff])
+    def summary(self, request):
+        """Resumo de vendas para o painel: GET ?days=30 (7 a 365)."""
+        try:
+            dias = min(max(int(request.query_params.get("days", 30)), 7), 365)
+        except ValueError:
+            dias = 30
+        return Response(services.resumo_de_vendas(dias))
+
     @action(detail=True, methods=["post"], url_path="status", permission_classes=[IsTenantStaff])
     def change_status(self, request, pk=None):
         """POST {"status": "in_production|ready_to_ship|shipped|delivered"} (só a equipe)."""

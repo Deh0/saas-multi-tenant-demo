@@ -21,6 +21,7 @@ import {
   Shipping,
   ShippingOption,
   Stock,
+  SalesSummary,
   StoreInfo,
   StoreSettings,
   User,
@@ -283,6 +284,7 @@ export const ordersApi = {
   list: (status?: string) => request<Paginated<Order>>(`/api/v1/orders/${query({ status })}`),
   cancel: (id: number) => post<Order>(`/api/v1/orders/${id}/cancel/`),
   markPaid: (id: number) => post<Order>(`/api/v1/orders/${id}/mark-paid/`),
+  summary: (dias = 30) => request<SalesSummary>(`/api/v1/orders/summary/?days=${dias}`),
   // Equipe da loja: avança o pedido pago (em produção -> pronto -> enviado -> entregue)
   changeStatus: (id: number, status: string) => post<Order>(`/api/v1/orders/${id}/status/`, { status }),
 };
