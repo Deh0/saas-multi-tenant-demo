@@ -35,6 +35,13 @@ do documento de requisitos.
 - Redefinir também desbloqueia a conta. O cliente recebe um aviso de "sua senha foi alterada".
 - Trocar a senha logado (`POST /auth/password-change/`) exige a senha atual.
 
+## 3.1 Confirmação de e-mail
+
+No cadastro o cliente recebe um link (`/confirmar-email?token=...`) com um token **assinado** pelo
+Django (`django.core.signing`): sem tabela extra, impossível de falsificar sem a `SECRET_KEY`,
+válido por 3 dias e invalidado se o e-mail da conta mudar. A compra **não** é bloqueada; "Minha conta"
+mostra um lembrete com o botão de reenvio. A equipe vê se o e-mail foi confirmado em `email_verified`.
+
 ## 4. Trilha de auditoria
 
 `AuditLog` registra login, falhas, bloqueios, logout, cadastro, senha, exportação e exclusão de
@@ -73,7 +80,6 @@ de cartão do Mercado Pago (que carrega scripts e iframes do domínio dele).
 
 ## 8. Pendências conhecidas (próximos passos)
 
-- Verificação de e-mail no cadastro (o campo `email_verified_at` já existe).
 - Autenticação em dois fatores para a equipe da loja.
 - Envio de e-mails em fila (ex.: Celery). Hoje o envio é síncrono, com `EMAIL_TIMEOUT` de 10 s.
 - Mover os tokens do `localStorage` para cookies `HttpOnly`.

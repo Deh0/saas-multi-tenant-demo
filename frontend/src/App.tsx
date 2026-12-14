@@ -8,6 +8,7 @@ import { LojaProvider } from './contexts/LojaContext';
 import Cadastro from './pages/Cadastro';
 import Carrinho from './pages/Carrinho';
 import Checkout from './pages/Checkout';
+import ConfirmarEmail from './pages/ConfirmarEmail';
 import EsqueciSenha from './pages/EsqueciSenha';
 import Login from './pages/Login';
 import MinhaConta from './pages/MinhaConta';
@@ -33,6 +34,7 @@ export default function App() {
                 <Route path="cadastro" element={<Cadastro />} />
                 <Route path="esqueci-senha" element={<EsqueciSenha />} />
                 <Route path="redefinir-senha" element={<RedefinirSenha />} />
+                <Route path="confirmar-email" element={<ConfirmarEmail />} />
                 <Route path="carrinho" element={<Carrinho />} />
                 <Route path="checkout" element={<Checkout />} />
                 <Route path="pedidos" element={<MeusPedidos />} />

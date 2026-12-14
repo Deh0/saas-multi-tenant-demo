@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.shared.core.permissions import IsTenantStaff
 from apps.shared.core.throttling import LimiteDeTaxa
-from apps.shared.users import lgpd, senhas
+from apps.shared.users import lgpd, senhas, verificacao_email
 from apps.shared.users.auditoria import registrar
 from apps.shared.users.models import AuditLog
 
@@ -110,6 +110,7 @@ class RegisterView(CreateAPIView):
     def perform_create(self, serializer):
         user = serializer.save()
         registrar(self.request, AuditLog.CADASTRO, user=user)
+        verificacao_email.enviar_confirmacao(user)
 
 
 class AuditLogView(ListAPIView):
@@ -192,3 +193,39 @@ class ChangePasswordView(APIView):
         except DjangoValidationError as erro:
             return Response({"new_password": erro.messages}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"detail": "Senha alterada. Entre novamente nos outros dispositivos."})
+
+
+# ------------------------------------------------------------------ confirmação de e-mail
+
+
+class VerifyEmailView(APIView):
+    """POST {"token"}: confirma o e-mail pelo link enviado (não precisa estar logado)."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [LimiteDeTaxa]
+    throttle_scope = "senha"
+
+    def post(self, request):
+        try:
+            verificacao_email.confirmar(request, str(request.data.get("token") or ""))
+        except verificacao_email.TokenInvalido:
+            return Response(
+                {"detail": 'Link inválido ou expirado. Entre na sua conta e peça um novo em "Minha conta".'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({"detail": "E-mail confirmado. Obrigado!"})
+
+
+class ResendVerificationView(APIView):
+    """POST: reenvia o link de confirmação para o e-mail da conta logada."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LimiteDeTaxa]
+    throttle_scope = "senha"
+
+    def post(self, request):
+        if request.user.email_verified_at:
+            return Response({"detail": "Seu e-mail já está confirmado."})
+        verificacao_email.enviar_confirmacao(request.user)
+        return Response({"detail": f"Enviamos um novo link para {request.user.email}."})

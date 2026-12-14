@@ -17,6 +17,7 @@ export interface User {
   date_of_birth?: string | null;
   is_staff: boolean;
   is_tenant_staff: boolean; // faz parte da equipe desta loja? (mostra o painel)
+  email_verified: boolean;
 }
 
 export interface StoreInfo {

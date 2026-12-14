@@ -175,6 +175,8 @@ export const authApi = {
   exportMyData: () => request<unknown>('/api/v1/auth/me/export/'),
   deleteAccount: (password: string) => post<void>('/api/v1/auth/me/delete/', { password }),
   me: () => request<User>('/api/v1/auth/me/'),
+  confirmarEmail: (token: string) => post<{ detail: string }>('/api/v1/auth/verify-email/', { token }),
+  reenviarConfirmacao: () => post<{ detail: string }>('/api/v1/auth/verify-email/resend/'),
   // Recuperação de senha: a resposta é sempre a mesma, exista a conta ou não
   pedirRedefinicao: (email: string) => post<{ detail: string }>('/api/v1/auth/password-reset/', { email }),
   redefinirSenha: (uid: string, token: string, new_password: string) =>

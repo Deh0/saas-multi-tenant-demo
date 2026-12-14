@@ -15,11 +15,41 @@ export default function MinhaConta() {
   return (
     <div className="minha-conta">
       <h1>Minha conta</h1>
+      {!user.email_verified && <AvisoEmailNaoConfirmado />}
       <DadosPessoais />
       <TrocarSenha />
       <Privacidade />
       <ExcluirConta />
     </div>
+  );
+}
+
+function AvisoEmailNaoConfirmado() {
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const reenviar = async () => {
+    setErro(null);
+    try {
+      setMensagem((await authApi.reenviarConfirmacao()).detail);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <section>
+      <h2>Confirme o seu e-mail</h2>
+      <p>Assim você recebe os avisos dos pedidos e consegue recuperar a senha se precisar.</p>
+      {mensagem ? (
+        <Mensagem tipo="sucesso" texto={mensagem} />
+      ) : (
+        <button type="button" onClick={reenviar}>
+          Reenviar link de confirmação
+        </button>
+      )}
+      <Mensagem texto={erro} />
+    </section>
   );
 }
 

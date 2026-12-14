@@ -301,6 +301,7 @@ class AuditLog(models.Model):
     CONFIGURACOES_ALTERADAS = "configuracoes_alteradas"
     PEDIDO_STATUS = "pedido_status"
     NFE = "nfe"
+    EMAIL_CONFIRMADO = "email_confirmado"
 
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Usuário")

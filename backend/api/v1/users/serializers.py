@@ -12,11 +12,25 @@ class UserSerializer(serializers.ModelSerializer):
     # Indica se o usuário faz parte da equipe da loja acessada (usado pelo
     # frontend para mostrar ou esconder o painel do lojista).
     is_tenant_staff = serializers.SerializerMethodField()
+    email_verified = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
-        fields = ["id", "email", "name", "surname", "cpf", "phone_number", "is_staff", "is_tenant_staff"]
-        read_only_fields = ["id", "is_staff", "is_tenant_staff"]
+        fields = [
+            "id",
+            "email",
+            "name",
+            "surname",
+            "cpf",
+            "phone_number",
+            "is_staff",
+            "is_tenant_staff",
+            "email_verified",
+        ]
+        read_only_fields = ["id", "is_staff", "is_tenant_staff", "email_verified"]
+
+    def get_email_verified(self, obj):
+        return obj.email_verified_at is not None
 
     def get_is_tenant_staff(self, obj):
         request = self.context.get("request")
