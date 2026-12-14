@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
-from .models import Address, Employee, LGPDConsent, Role, User, UserMaster
+from .models import Address, AuditLog, Employee, LGPDConsent, Role, User, UserMaster
 
 
 class UserCreateForm(UserCreationForm):
@@ -41,10 +41,13 @@ class UserAdmin(BaseUserAdmin):
         ("Datas", {"fields": ("last_login", "created_at", "updated_at")}),
     )
     add_fieldsets = (
-        (None, {
-            "classes": ("wide",),
-            "fields": ("email", "cpf", "name", "surname", "password1", "password2"),
-        }),
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": ("email", "cpf", "name", "surname", "password1", "password2"),
+            },
+        ),
     )
 
 
@@ -52,3 +55,22 @@ admin.site.register(Address)
 admin.site.register(Role)
 admin.site.register(UserMaster)
 admin.site.register(LGPDConsent)
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    """Somente leitura: a trilha de auditoria não pode ser alterada nem apagada."""
+
+    list_display = ("created_at", "action", "user_email", "ip_address")
+    list_filter = ("action",)
+    search_fields = ("user_email", "ip_address")
+    readonly_fields = [f.name for f in AuditLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

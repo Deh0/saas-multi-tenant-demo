@@ -3,7 +3,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.shared.users.tenant_jwt_views import TenantTokenObtainPairView
 
-from .views import MeView, RegisterView
+from .views import AuditLogView, MeView, RegisterView
 
 urlpatterns = [
     # POST {"email": "...", "password": "..."} -> {"access": "...", "refresh": "..."}
@@ -15,4 +15,6 @@ urlpatterns = [
     path("me/", MeView.as_view(), name="me"),
     # POST {"email", "password", "name", "surname", "cpf"} -> cria a conta de cliente NESTA loja
     path("register/", RegisterView.as_view(), name="register"),
+    # GET -> trilha de auditoria da loja (somente a equipe)
+    path("audit/", AuditLogView.as_view(), name="audit"),
 ]

@@ -47,8 +47,13 @@ class AutenticacaoTests(LojaTestCase):
     def test_cpf_invalido_e_recusado(self):
         resposta = self.cliente_api().post(
             "/api/v1/auth/register/",
-            {"email": "x@email.com", "password": "uma-senha-boa-123", "name": "X", "surname": "Y",
-             "cpf": "111.111.111-11"},
+            {
+                "email": "x@email.com",
+                "password": "uma-senha-boa-123",
+                "name": "X",
+                "surname": "Y",
+                "cpf": "111.111.111-11",
+            },
         )
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("cpf", resposta.data)
@@ -57,8 +62,13 @@ class AutenticacaoTests(LojaTestCase):
         # O dono da loja de teste tem o CPF 52998224725 (gravado sem máscara).
         resposta = self.cliente_api().post(
             "/api/v1/auth/register/",
-            {"email": "x@email.com", "password": "uma-senha-boa-123", "name": "X", "surname": "Y",
-             "cpf": "529.982.247-25"},
+            {
+                "email": "x@email.com",
+                "password": "uma-senha-boa-123",
+                "name": "X",
+                "surname": "Y",
+                "cpf": "529.982.247-25",
+            },
         )
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("cpf", resposta.data)

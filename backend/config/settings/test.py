@@ -21,3 +21,7 @@ DATABASES = {
 
 # Hash de senha rápido: deixa os testes bem mais rápidos (nunca use em produção).
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Limites de requisições altos nos testes (vários testes fazem login seguidos).
+# O teste do próprio limite usa override_settings com valores baixos.
+LIMITES_DE_TAXA = {"login": "1000/min", "cadastro": "1000/min", "senha": "1000/min"}

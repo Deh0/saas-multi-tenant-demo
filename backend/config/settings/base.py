@@ -217,3 +217,19 @@ FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default=None)
 # Permite que clientes criem conta pela vitrine. Em produção começa DESLIGADO (production.py):
 # ligue só no lançamento oficial, com CADASTRO_ABERTO=True no .env.
 CADASTRO_ABERTO = config('CADASTRO_ABERTO', default=True, cast=bool)
+
+# ------------------------------------------------------------------ proteção contra abuso
+# Bloqueio TEMPORÁRIO da conta após senhas erradas seguidas (apps/shared/users/tenant_jwt_views.py)
+LOGIN_MAX_TENTATIVAS = config('LOGIN_MAX_TENTATIVAS', default=5, cast=int)
+LOGIN_BLOQUEIO_MINUTOS = config('LOGIN_BLOQUEIO_MINUTOS', default=15, cast=int)
+
+# Limite de requisições por IP nas rotas sensíveis (apps/shared/core/throttling.py)
+LIMITES_DE_TAXA = {
+    'login': '10/min',
+    'cadastro': '10/hour',
+    'senha': '5/hour',
+}
+
+# Quantos proxies confiáveis ficam na frente do Django (usado para descobrir o IP real
+# do cliente no X-Forwarded-For). Desenvolvimento: 0. Produção (Cloudflare + nginx): 2.
+NUM_PROXIES = config('NUM_PROXIES', default=0, cast=int)

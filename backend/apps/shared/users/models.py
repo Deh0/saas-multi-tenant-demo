@@ -277,3 +277,53 @@ class LGPDConsent(models.Model):
 
     def __str__(self):
         return f'{self.user.email} - {self.consent_type} - {"Aceito" if self.accepted else "Não Aceito"}'
+
+class AuditLog(models.Model):
+    """Trilha de auditoria das ações sensíveis (LGPD e segurança, RNF020/RNF103.2).
+
+    Fica no schema de cada loja (as ações daquela loja) e no público (as da plataforma).
+    É IMUTÁVEL: depois de gravado, um registro não pode ser alterado nem apagado pelo
+    sistema, nem mesmo por um administrador. Assim ele serve de prova em investigações.
+    """
+
+    # Ações registradas (o texto livre de "details" complementa cada uma)
+    LOGIN = "login"
+    LOGIN_FALHOU = "login_falhou"
+    CONTA_BLOQUEADA = "conta_bloqueada"
+    LOGOUT = "logout"
+    CADASTRO = "cadastro"
+    SENHA_REDEFINICAO_PEDIDA = "senha_redefinicao_pedida"
+    SENHA_REDEFINIDA = "senha_redefinida"
+    SENHA_ALTERADA = "senha_alterada"
+    DADOS_EXPORTADOS = "dados_exportados"
+    CONTA_EXCLUIDA = "conta_excluida"
+    CONFIGURACOES_ALTERADAS = "configuracoes_alteradas"
+    PEDIDO_STATUS = "pedido_status"
+    NFE = "nfe"
+
+    user = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("Usuário")
+    )
+    # Cópia do e-mail no momento da ação: o registro continua legível mesmo se o usuário mudar
+    user_email = models.CharField(_("E-mail do usuário"), max_length=254, blank=True)
+    action = models.CharField(_("Ação"), max_length=50, db_index=True)
+    ip_address = models.GenericIPAddressField(_("Endereço IP"), null=True, blank=True)
+    user_agent = models.CharField(_("Navegador/dispositivo"), max_length=255, blank=True)
+    details = models.JSONField(_("Detalhes"), default=dict, blank=True)
+    created_at = models.DateTimeField(_("Data e hora"), auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = _("Registro de auditoria")
+        verbose_name_plural = _("Registros de auditoria")
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValueError("Registros de auditoria não podem ser alterados.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Registros de auditoria não podem ser apagados.")
+
+    def __str__(self):
+        return f"{self.created_at:%d/%m/%Y %H:%M} - {self.action} - {self.user_email or 'anônimo'}"

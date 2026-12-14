@@ -54,6 +54,9 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
 }
 
+# Cloudflare + nginx na frente do Django: o IP real do cliente é o penúltimo do X-Forwarded-For
+NUM_PROXIES = config("NUM_PROXIES", default=2, cast=int)
+
 # Cadastro de clientes fechado até o lançamento oficial (ligue com CADASTRO_ABERTO=True no .env)
 CADASTRO_ABERTO = config("CADASTRO_ABERTO", default=False, cast=bool)
 

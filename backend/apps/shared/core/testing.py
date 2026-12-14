@@ -11,6 +11,7 @@ Aqui acrescentamos:
 """
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection
 from django_tenants.test.cases import TenantTestCase
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -43,6 +44,7 @@ class LojaTestCase(TenantTestCase):
 
     def setUp(self):
         super().setUp()
+        cache.clear()  # zera os contadores de limite de requisições entre os testes
         # O middleware do django-tenants troca o schema da conexão a cada requisição
         # (ex.: ao acessar a "outra loja"). Voltamos para a loja de teste antes de cada teste.
         connection.set_tenant(self.tenant)

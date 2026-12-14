@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.shared.core.permissions import is_tenant_staff
+from apps.shared.users.models import AuditLog
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -53,3 +54,9 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         return get_user_model().objects.create_user(**validated_data)
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AuditLog
+        fields = ["id", "created_at", "action", "user_email", "ip_address", "user_agent", "details"]
