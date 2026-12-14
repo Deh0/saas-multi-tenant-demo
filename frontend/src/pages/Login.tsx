@@ -9,7 +9,8 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const voltarPara = (location.state as { voltarPara?: string } | null)?.voltarPara ?? '/';
+  const estado = location.state as { voltarPara?: string; aviso?: string } | null;
+  const voltarPara = estado?.voltarPara ?? '/';
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export default function Login() {
   return (
     <section className="formulario">
       <h1>Entrar</h1>
+      <Mensagem tipo="sucesso" texto={estado?.aviso ?? null} />
       <form onSubmit={entrar}>
         <label>
           E-mail

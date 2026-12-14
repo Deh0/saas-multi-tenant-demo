@@ -186,3 +186,6 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .regra-recorrente { font-size: 0.85rem; color: var(--cor-suave); display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
 .regra-recorrente input { width: 4.2rem; }
 .perfil-cliente h3 { font-size: 0.95rem; margin: 0.9rem 0 0.3rem; }
+.senha-provisoria { background: #eef6ee; border: 1px solid #b9d9bc; border-radius: var(--raio); padding: 0.8rem 1rem; margin-bottom: 1rem; }
+.senha-provisoria code { font-size: 1.1rem; letter-spacing: 0.08em; background: #fff; padding: 0.1rem 0.4rem; border-radius: 4px; }
+.cargo-topo { font-size: 0.8rem; color: var(--cor-suave); }

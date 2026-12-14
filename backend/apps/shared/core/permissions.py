@@ -62,8 +62,9 @@ MODULOS_ERP = {
     "financeiro": "Financeiro",
     "compras": "Fornecedores e compras",
     "clientes": "Clientes",
-    "funcionarios": "Funcionários",
 }
+# Funcionários e cargos ficam SÓ com o dono: quem pudesse editar cargos poderia se dar
+# acesso a qualquer módulo (escalada de privilégio).
 
 
 def eh_dono(user):
@@ -86,7 +87,11 @@ def pode_acessar_modulo(user, modulo):
     funcionario = (
         Employee.objects.filter(user=user, status="active", user__is_active=True).select_related("role").first()
     )
-    if funcionario is None or funcionario.role is None or funcionario.role.status != "active":
+    if funcionario is None:
+        return False
+    if funcionario.permissions_override is not None:  # ajuste individual (RF084.1)
+        return modulo in funcionario.permissions_override
+    if funcionario.role is None or funcionario.role.status != "active":
         return False
     return modulo in (funcionario.role.permissions or [])
 

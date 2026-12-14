@@ -10,7 +10,9 @@ import {
   Address,
   Cart,
   Category,
+  Cargo,
   CategoriaFinanceira,
+  Funcionario,
   ClienteResumo,
   IndicadoresClientes,
   PerfilCliente,
@@ -292,6 +294,25 @@ export const customersApi = {
     post<{ code: string; end_date: string }>(`/api/v1/customers/${id}/coupon/`, dados),
   configurar: (dados: { pedidos_minimos: number; dias: number }) =>
     patch<{ pedidos_minimos: number; dias: number }>('/api/v1/customers/settings/', dados),
+};
+
+// ------------------------------------------------------------------ ERP: funcionários (só o dono)
+export const staffApi = {
+  modulos: () => request<{ id: string; nome: string }[]>('/api/v1/staff/modules/'),
+  cargos: () => request<Cargo[]>('/api/v1/staff/roles/'),
+  criarCargo: (dados: { name: string; permissions: string[] }) => post<Cargo>('/api/v1/staff/roles/', dados),
+  alterarCargo: (id: number, dados: Partial<Cargo>) => patch<Cargo>(`/api/v1/staff/roles/${id}/`, dados),
+  excluirCargo: (id: number, confirmar = false) => del<void>(`/api/v1/staff/roles/${id}/${confirmar ? '?confirm=1' : ''}`),
+  funcionarios: (status: 'active' | 'inactive' = 'active') =>
+    request<Paginated<Funcionario>>(`/api/v1/staff/employees/?status=${status}`),
+  funcionario: (id: number) => request<Funcionario>(`/api/v1/staff/employees/${id}/`),
+  cadastrar: (dados: Record<string, unknown>) => post<Funcionario>('/api/v1/staff/employees/', dados),
+  alterar: (id: number, dados: Partial<Funcionario>) => patch<Funcionario>(`/api/v1/staff/employees/${id}/`, dados),
+  desativar: (id: number) => post<Funcionario>(`/api/v1/staff/employees/${id}/deactivate/`),
+  reativar: (id: number) => post<Funcionario>(`/api/v1/staff/employees/${id}/reactivate/`),
+  novaSenha: (id: number) => post<{ senha_provisoria: string }>(`/api/v1/staff/employees/${id}/reset-password/`),
+  indicadores: (dias: number) =>
+    request<{ ativos: number; desativados: number; novos: number; dias: number }>(`/api/v1/staff/indicators/?days=${dias}`),
 };
 
 export const couponsApi = {

@@ -14,6 +14,7 @@ import Login from './pages/Login';
 import MinhaConta from './pages/MinhaConta';
 import MeusPedidos from './pages/MeusPedidos';
 import Pagamento from './pages/Pagamento';
+import PrimeiroAcesso from './pages/PrimeiroAcesso';
 import Privacidade from './pages/Privacidade';
 import Painel from './pages/Painel';
 import RedefinirSenha from './pages/RedefinirSenha';
@@ -41,6 +42,7 @@ export default function App() {
                 <Route path="pedidos/:id/pagamento" element={<Pagamento />} />
                 <Route path="painel" element={<Painel />} />
                 <Route path="minha-conta" element={<MinhaConta />} />
+                <Route path="primeiro-acesso" element={<PrimeiroAcesso />} />
                 <Route path="termos" element={<Termos />} />
                 <Route path="privacidade" element={<Privacidade />} />
                 <Route path="*" element={<p>Página não encontrada.</p>} />

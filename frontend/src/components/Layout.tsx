@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
@@ -17,6 +17,11 @@ export default function Layout() {
     navigate('/');
   };
 
+  // Senha provisória: enquanto não criar a própria, só a tela de primeiro acesso funciona
+  if (user?.must_change_password && location.pathname !== '/primeiro-acesso') {
+    return <Navigate to="/primeiro-acesso" replace />;
+  }
+
   return (
     <>
       <header className="topo">
@@ -34,7 +39,8 @@ export default function Layout() {
           <NavLink to="/carrinho">Carrinho{quantidadeTotal > 0 && <span className="contador">{quantidadeTotal}</span>}</NavLink>
           {user ? (
             <button type="button" className="link" onClick={sair}>
-              Sair ({user.name})
+              Sair ({user.name}
+              {user.role_name && <span className="cargo-topo"> · {user.role_name}</span>})
             </button>
           ) : (
             <NavLink to="/login">Entrar</NavLink>

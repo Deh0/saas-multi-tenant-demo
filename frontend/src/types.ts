@@ -21,6 +21,8 @@ export interface User {
   two_factor_enabled?: boolean;
   erp_modules?: string[]; // módulos do ERP liberados (dono: todos)
   is_owner?: boolean;
+  role_name?: string | null; // cargo (RF038)
+  must_change_password?: boolean; // senha provisória: precisa criar a própria
 }
 
 export interface CouponPreview {
@@ -186,6 +188,33 @@ export interface IndicadoresClientes {
   recorrentes: number;
   regra_recorrente: { pedidos_minimos: number; dias: number };
   dias: number;
+}
+
+export interface Cargo {
+  id: number;
+  name: string;
+  description: string | null;
+  permissions: string[];
+  status: string;
+  funcionarios: number;
+}
+
+export interface Funcionario {
+  id: number;
+  nome: string;
+  email: string;
+  role: number | null;
+  cargo: string | null;
+  employee_function: string | null;
+  admission_date: string | null;
+  termination_date: string | null;
+  status: string;
+  permissions_override: string[] | null;
+  modulos: string[];
+  dois_fatores: boolean;
+  ultimo_acesso: string | null;
+  senha_provisoria?: string;
+  atividades?: { data: string; acao: string; detalhes: Record<string, unknown> }[];
 }
 
 export interface StoreInfo {

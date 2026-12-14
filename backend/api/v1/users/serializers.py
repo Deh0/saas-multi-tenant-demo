@@ -17,6 +17,8 @@ class UserSerializer(serializers.ModelSerializer):
     # Módulos do ERP liberados (dono: todos; funcionário: os do cargo). O frontend usa para as abas.
     erp_modules = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
+    role_name = serializers.SerializerMethodField()  # RF038: cargo no cabeçalho
+    must_change_password = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = get_user_model()
@@ -33,6 +35,8 @@ class UserSerializer(serializers.ModelSerializer):
             "two_factor_enabled",
             "erp_modules",
             "is_owner",
+            "role_name",
+            "must_change_password",
         ]
         read_only_fields = [
             "id",
@@ -46,6 +50,11 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_erp_modules(self, obj):
         return modulos_do_usuario(obj)
+
+    def get_role_name(self, obj):
+        from apps.shared.users.funcionarios import cargo_do_usuario
+
+        return cargo_do_usuario(obj)
 
     def get_is_owner(self, obj):
         return eh_dono(obj)

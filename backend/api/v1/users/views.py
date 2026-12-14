@@ -191,6 +191,9 @@ class ChangePasswordView(APIView):
             return Response({"current_password": ["Senha atual incorreta."]}, status=status.HTTP_400_BAD_REQUEST)
         try:
             senhas.definir_nova_senha(request, request.user, dados["new_password"], AuditLog.SENHA_ALTERADA)
+            if request.user.must_change_password:  # primeira senha definitiva criada
+                request.user.must_change_password = False
+                request.user.save(update_fields=["must_change_password"])
         except DjangoValidationError as erro:
             return Response({"new_password": erro.messages}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"detail": "Senha alterada. Entre novamente nos outros dispositivos."})

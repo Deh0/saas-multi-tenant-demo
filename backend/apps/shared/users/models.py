@@ -80,6 +80,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Último intervalo de 30 s aceito: o mesmo código não pode ser usado duas vezes
     totp_last_step = models.BigIntegerField(_("Último código 2FA usado"), null=True, blank=True)
 
+    # Senha provisória (funcionário recém-cadastrado ou senha redefinida pelo dono): até trocar,
+    # a API só libera a troca de senha (RF033.1). Ver tenant_jwt.py.
+    must_change_password = models.BooleanField(_("Precisa trocar a senha"), default=False)
+
     created_at = models.DateTimeField(_("Criado em"), auto_now_add=True)
     updated_at = models.DateTimeField(_("Atualizado em"), auto_now=True)
 
@@ -188,6 +192,8 @@ class Employee(models.Model):
         blank=True,
         null=True,
     )
+    # Permissões individuais (RF084.1): se preenchido, SUBSTITUI os módulos do cargo para esta pessoa
+    permissions_override = models.JSONField(_("Permissões individuais"), null=True, blank=True)
     employee_function = models.CharField(_("Função"), max_length=255, blank=True, null=True)
     salary = models.DecimalField(_("Salário"), max_digits=10, decimal_places=2, blank=True, null=True)
     schedule = models.CharField(_("Horário de Trabalho"), max_length=255, blank=True, null=True)

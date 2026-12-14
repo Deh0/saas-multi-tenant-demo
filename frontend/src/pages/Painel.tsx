@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Clientes from './gestao/Clientes';
 import Compras from './gestao/Compras';
 import Financeiro from './gestao/Financeiro';
+import Funcionarios from './gestao/Funcionarios';
 import {
   catalogApi,
   couponsApi,
@@ -25,7 +26,7 @@ import {
 } from '../services/api';
 import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'financeiro' | 'compras' | 'clientes' | 'funcionarios' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -40,8 +41,12 @@ export default function Painel() {
   // Abas do ERP aparecem só para quem tem o módulo liberado (dono: todos; funcionário: os do cargo)
   const modulos = user.erp_modules ?? [];
   const abasVisiveis = (
-    ['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'clientes', 'financeiro', 'compras', 'loja', 'configuracoes'] as Aba[]
-  ).filter((a) => !MODULO_DA_ABA[a] || modulos.includes(MODULO_DA_ABA[a] as string));
+    ['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'clientes', 'financeiro', 'compras', 'funcionarios', 'loja', 'configuracoes'] as Aba[]
+  ).filter(
+    (a) =>
+      (a !== 'funcionarios' || user.is_owner) && // funcionários e cargos: só o dono
+      (!MODULO_DA_ABA[a] || modulos.includes(MODULO_DA_ABA[a] as string)),
+  );
 
   return (
     <section>
@@ -61,6 +66,7 @@ export default function Painel() {
       {aba === 'financeiro' && <Financeiro />}
       {aba === 'compras' && <Compras />}
       {aba === 'clientes' && <Clientes />}
+      {aba === 'funcionarios' && <Funcionarios />}
       {aba === 'avaliacoes' && <AbaAvaliacoes />}
       {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
@@ -80,6 +86,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   financeiro: 'Financeiro',
   compras: 'Compras',
   clientes: 'Clientes',
+  funcionarios: 'Funcionários',
   avaliacoes: 'Avaliações',
   loja: 'Dados da loja',
   configuracoes: 'Configurações',
