@@ -111,6 +111,16 @@ def exportar_dados(user):
             }
             for p in pedidos
         ],
+        "avaliacoes": [
+            {
+                "produto": r.product.name,
+                "nota": r.rating,
+                "titulo": r.title,
+                "comentario": r.comment,
+                "data": data(r.created_at),
+            }
+            for r in user.reviews.select_related("product")
+        ],
         "consentimentos": [
             {
                 "tipo": c.get_consent_type_display(),
@@ -141,6 +151,7 @@ def excluir_conta(request, user):
     revogar_sessoes(user)
     user.addresses.all().delete()  # os pedidos guardam o endereço no snapshot
     user.carts.all().delete()
+    user.reviews.all().delete()  # avaliações são texto do titular, publicado com o nome dele
 
     sufixo = secrets.token_hex(6)
     user.email = f"excluido-{user.pk}-{sufixo}@anonimo.invalid"

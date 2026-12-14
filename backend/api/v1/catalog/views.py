@@ -90,6 +90,12 @@ class ProductViewSet(ActiveOnlyForPublicMixin, viewsets.ModelViewSet):
     search_fields = ["name", "sku", "short_description"]
     ordering_fields = ["price", "created_at", "name"]
 
+    def get_queryset(self):
+        # Média das avaliações publicadas (subconsulta: não duplica as linhas do join das variações)
+        from apps.modules.reviews.services import anotar_notas
+
+        return anotar_notas(super().get_queryset())
+
     def get_serializer_class(self):
         if self.action == "list":
             return ProductListSerializer

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
+import { FormAvaliacao } from '../components/Avaliacoes';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import { formatarPreco, ordersApi, STATUS_PEDIDO } from '../services/api';
@@ -12,6 +13,8 @@ export default function MeusPedidos() {
   const pedidoCriado = (location.state as { pedidoCriado?: number } | null)?.pedidoCriado;
   const [pedidos, setPedidos] = useState<Order[]>([]);
   const [erro, setErro] = useState<string | null>(null);
+  // Item (pedido + produto) com o formulário de avaliação aberto
+  const [avaliando, setAvaliando] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -54,6 +57,17 @@ export default function MeusPedidos() {
                 <li key={item.id}>
                   {item.quantity}x {item.product_name_snapshot}
                   {item.variant_snapshot ? ` (${item.variant_snapshot})` : ''} — {formatarPreco(item.subtotal)}
+                  {['shipped', 'delivered'].includes(pedido.status) && avaliando !== `${pedido.id}-${item.id}` && (
+                    <>
+                      {' '}
+                      <button type="button" className="link" onClick={() => setAvaliando(`${pedido.id}-${item.id}`)}>
+                        Avaliar
+                      </button>
+                    </>
+                  )}
+                  {avaliando === `${pedido.id}-${item.id}` && (
+                    <FormAvaliacao produtoId={item.product} aoTerminar={() => setAvaliando(null)} />
+                  )}
                 </li>
               ))}
             </ul>

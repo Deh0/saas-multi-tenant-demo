@@ -85,6 +85,7 @@ O access dura 15 min; `POST /api/v1/auth/token/refresh/` devolve access **e refr
 - E-mails: `apps/shared/core/emails.py` (`enviar_email`, `url_da_loja`). Links sempre com o domínio da loja salvo no banco, **nunca** com o Host da requisição. E-mails de pedido usam `transaction.on_commit` (`apps/modules/orders/notificacoes.py`).
 - Direitos do titular em `apps/shared/users/lgpd.py`: consentimentos (com IP e versão), exportação e exclusão por **anonimização** (pedidos e dados fiscais são mantidos). Dado pessoal novo em um model precisa entrar em `exportar_dados` e `excluir_conta`.
 - Cupons (`apps/modules/coupons`, guia em `docs/cupons.md`): o checkout recebe só o código; desconto e frete são calculados em `coupons/services.py`, com o cupom travado na transação.
+- Avaliações (`apps/modules/reviews`, guia em `docs/avaliacoes.md`): só quem recebeu o produto avalia; moderação antes de publicar.
 - Mudanças de status do pedido passam por `orders/services.py` (`avancar_status`, `TRANSICOES_DA_EQUIPE`), que registra o histórico e avisa o cliente.
 O usuário (`users.User`, login por e-mail) é o `AUTH_USER_MODEL`; use sempre `get_user_model()`.
 

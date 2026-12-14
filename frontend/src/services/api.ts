@@ -21,7 +21,9 @@ import {
   Shipping,
   ShippingOption,
   Stock,
+  PublicReview,
   SalesSummary,
+  StaffReview,
   StoreInfo,
   StoreSettings,
   User,
@@ -220,6 +222,19 @@ export const authApi = {
 export const storeApi = {
   get: () => request<StoreInfo>('/api/v1/store/'),
   update: (dados: Partial<StoreInfo>) => patch<StoreInfo>('/api/v1/store/', dados),
+};
+
+export const reviewsApi = {
+  doProduto: (produtoId: number) =>
+    request<{ summary: { average: number | null; count: number }; results: PublicReview[] }>(
+      `/api/v1/reviews/${query({ product: produtoId })}`,
+    ),
+  avaliar: (dados: { product: number; rating: number; title: string; comment: string }) =>
+    post<StaffReview>('/api/v1/reviews/', dados),
+  minhas: () => request<StaffReview[]>('/api/v1/reviews/mine/'),
+  moderacao: (status = 'pending') => request<StaffReview[]>(`/api/v1/reviews/moderation/${query({ status })}`),
+  moderar: (id: number, status: 'approved' | 'rejected', store_reply = '') =>
+    post<StaffReview>(`/api/v1/reviews/${id}/moderate/`, { status, store_reply }),
 };
 
 export const couponsApi = {

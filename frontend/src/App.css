@@ -145,3 +145,15 @@ td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 .exportar { display: flex; align-items: flex-end; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .exportar label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
 .chave-2fa { display: block; font-size: 0.85rem; letter-spacing: 0.08em; word-break: break-all; background: var(--cor-fundo); padding: 0.4rem 0.6rem; border-radius: 6px; }
+
+/* Avaliações */
+.estrelas { color: #b7791f; letter-spacing: 0.05em; }
+.estrelas-vazias { color: #d5dbe1; }
+.nota-media { font-size: 0.85rem; color: var(--cor-suave); }
+.ver-avaliacoes summary { cursor: pointer; font-size: 0.85rem; color: var(--cor-primaria); }
+.avaliacoes { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
+.avaliacoes li { background: #fff; border: 1px solid var(--cor-borda); border-radius: var(--raio); padding: 0.7rem 0.9rem; }
+.avaliacoes p { margin: 0.3rem 0; }
+.resposta-loja { font-size: 0.9rem; border-left: 3px solid var(--cor-borda); padding-left: 0.6rem; color: var(--cor-suave); }
+.avaliacoes label.resposta, .form-avaliacao label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; margin: 0.5rem 0; }
+.form-avaliacao { margin: 0.5rem 0 0.8rem; max-width: 420px; }

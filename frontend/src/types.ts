@@ -102,6 +102,25 @@ export interface Product {
   available_stock: number;
   // Variações (cor/tamanho). Todo produto tem ao menos a variação padrão, onde fica o estoque.
   variants: ProductVariant[];
+  rating_average?: number | null; // média das avaliações publicadas
+  rating_count?: number;
+}
+
+export interface PublicReview {
+  id: number;
+  rating: number;
+  title: string;
+  comment: string;
+  store_reply: string;
+  author: string; // "Maria S."
+  created_at: string;
+}
+
+export interface StaffReview extends PublicReview {
+  status: 'pending' | 'approved' | 'rejected';
+  product: number;
+  product_name: string;
+  order: number | null;
 }
 
 export interface ProductVariant {
@@ -209,6 +228,7 @@ export interface Order {
   total_price: string;
   items: {
     id: number;
+    product: number;
     product_variant: number;
     product_name_snapshot: string;
     variant_snapshot: string | null;

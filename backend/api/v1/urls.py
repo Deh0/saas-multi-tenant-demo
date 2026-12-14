@@ -20,4 +20,5 @@ urlpatterns = [
     path("settings/", include("api.v1.settings.urls")),
     path("store/", include("api.v1.store.urls")),
     path("coupons/", include("api.v1.coupons.urls")),
+    path("reviews/", include("api.v1.reviews.urls")),
 ]

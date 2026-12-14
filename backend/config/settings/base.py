@@ -58,13 +58,13 @@ TENANT_APPS = [
     'apps.modules.payments',
     'apps.modules.shipping',  # frete (Melhor Envio) e etiquetas
     'apps.modules.coupons',  # cupons de desconto
+    'apps.modules.reviews',  # avaliações de produtos (com moderação)
 
     # Fora do MVP
     # 'apps.modules.crm',
     # 'apps.modules.fidelity',
     # 'apps.modules.production',
     # 'apps.modules.purchases',
-    # 'apps.modules.reviews',
     # 'apps.modules.suppliers',
 ]
 INSTALLED_APPS = list(SHARED_APPS) + [
@@ -237,6 +237,7 @@ LIMITES_DE_TAXA = {
     'cadastro': '10/hour',
     'senha': '5/hour',
     'cupom': '30/hour',
+    'avaliacao': '20/hour',
 }
 
 # Quantos proxies confiáveis ficam na frente do Django (usado para descobrir o IP real

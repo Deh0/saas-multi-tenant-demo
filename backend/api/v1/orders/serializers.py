@@ -72,10 +72,13 @@ class ChangeQuantitySerializer(serializers.Serializer):
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
+    product = serializers.IntegerField(source="product_variant.product_id", read_only=True)
+
     class Meta:
         model = OrderItem
         fields = [
             "id",
+            "product",
             "product_variant",
             "product_name_snapshot",
             "variant_snapshot",

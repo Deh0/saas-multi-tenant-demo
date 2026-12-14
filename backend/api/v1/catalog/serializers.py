@@ -94,13 +94,16 @@ class ProductListSerializer(serializers.ModelSerializer):
     # Soma do disponível (quantidade - reservado) de todas as variações ativas
     available_stock = serializers.IntegerField(read_only=True, default=0)
     variants = serializers.SerializerMethodField()
+    # Média e quantidade de avaliações publicadas (anotadas na view, ver reviews.services)
+    rating_average = serializers.FloatField(read_only=True, default=None)
+    rating_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Product
         fields = [
             "id", "name", "sku", "slug", "short_description", "price",
             "is_featured", "ncm", "status", "category", "category_name", "collection",
-            "primary_image", "available_stock", "variants",
+            "primary_image", "available_stock", "variants", "rating_average", "rating_count",
         ]
 
     def get_primary_image(self, obj):

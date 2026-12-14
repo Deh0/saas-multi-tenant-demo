@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { ListaAvaliacoes, NotaMedia } from '../components/Avaliacoes';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
@@ -93,10 +94,17 @@ export default function Vitrine() {
                 <h2>{produto.name}</h2>
                 {produto.category_name && <span className="etiqueta">{produto.category_name}</span>}
                 {produto.short_description && <p>{produto.short_description}</p>}
+                <NotaMedia media={produto.rating_average ?? null} total={produto.rating_count ?? 0} />
                 <strong className="preco">{formatarPreco(produto.price)}</strong>
                 <button type="button" disabled={esgotado} onClick={() => adicionar(produto)}>
                   {esgotado ? 'Esgotado' : 'Adicionar ao carrinho'}
                 </button>
+                {(produto.rating_count ?? 0) > 0 && (
+                  <details className="ver-avaliacoes">
+                    <summary>Ver avaliações</summary>
+                    <ListaAvaliacoes produtoId={produto.id} />
+                  </details>
+                )}
               </article>
             );
           })}

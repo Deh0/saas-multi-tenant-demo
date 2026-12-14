@@ -1,11 +1,13 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 
+import { Estrelas } from '../components/Avaliacoes';
 import Mensagem from '../components/Mensagem';
 import { useAuth } from '../contexts/AuthContext';
 import {
   catalogApi,
   couponsApi,
+  reviewsApi,
   formatarPreco,
   inventoryApi,
   nfeApi,
@@ -18,9 +20,9 @@ import {
   STATUS_NFE,
   STATUS_PEDIDO,
 } from '../services/api';
-import { Category, Coupon, Order, Product, SalesSummary, Stock, StoreSettings } from '../types';
+import { Category, Coupon, Order, Product, SalesSummary, StaffReview, Stock, StoreSettings } from '../types';
 
-type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'configuracoes' | 'loja';
+type Aba = 'resumo' | 'produtos' | 'estoque' | 'pedidos' | 'cupons' | 'avaliacoes' | 'configuracoes' | 'loja';
 
 // Painel do lojista: só aparece para a equipe da loja (is_tenant_staff).
 // A segurança de verdade está no backend (permissão IsTenantStaff); esconder o
@@ -36,7 +38,7 @@ export default function Painel() {
     <section>
       <h1>Painel da loja</h1>
       <div className="abas" role="tablist">
-        {(['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'loja', 'configuracoes'] as Aba[]).map((a) => (
+        {(['resumo', 'produtos', 'estoque', 'pedidos', 'cupons', 'avaliacoes', 'loja', 'configuracoes'] as Aba[]).map((a) => (
           <button key={a} type="button" role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {ROTULO_ABA[a]}
           </button>
@@ -47,6 +49,7 @@ export default function Painel() {
       {aba === 'estoque' && <AbaEstoque />}
       {aba === 'pedidos' && <AbaPedidos />}
       {aba === 'cupons' && <AbaCupons />}
+      {aba === 'avaliacoes' && <AbaAvaliacoes />}
       {aba === 'loja' && <AbaLoja />}
       {aba === 'configuracoes' && <AbaConfiguracoes />}
     </section>
@@ -59,6 +62,7 @@ const ROTULO_ABA: Record<Aba, string> = {
   estoque: 'Estoque',
   pedidos: 'Pedidos',
   cupons: 'Cupons',
+  avaliacoes: 'Avaliações',
   loja: 'Dados da loja',
   configuracoes: 'Configurações',
 };
@@ -1089,6 +1093,79 @@ function AbaResumo() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+// Moderação: publique ou recuse. Recuse só conteúdo ofensivo, dados pessoais ou spam;
+// esconder críticas engana o consumidor (CDC art. 37). Responder publicamente é melhor.
+function AbaAvaliacoes() {
+  const [filtro, setFiltro] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const [avaliacoes, setAvaliacoes] = useState<StaffReview[]>([]);
+  const [respostas, setRespostas] = useState<Record<number, string>>({});
+  const [erro, setErro] = useState<string | null>(null);
+
+  const carregar = useCallback(() => {
+    reviewsApi
+      .moderacao(filtro)
+      .then(setAvaliacoes)
+      .catch((e) => setErro((e as Error).message));
+  }, [filtro]);
+  useEffect(carregar, [carregar]);
+
+  const moderar = async (a: StaffReview, status: 'approved' | 'rejected') => {
+    setErro(null);
+    try {
+      await reviewsApi.moderar(a.id, status, respostas[a.id] ?? a.store_reply);
+      carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  };
+
+  return (
+    <div>
+      <p>
+        Recuse apenas avaliações ofensivas, com dados pessoais ou spam. Críticas devem ser publicadas: responda
+        publicamente mostrando como a loja resolveu.
+      </p>
+      <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Filtrar">
+        <option value="pending">Aguardando moderação</option>
+        <option value="approved">Publicadas</option>
+        <option value="rejected">Recusadas</option>
+      </select>
+      <Mensagem texto={erro} />
+      {avaliacoes.length === 0 && <p>Nenhuma avaliação aqui.</p>}
+      <ul className="avaliacoes">
+        {avaliacoes.map((a) => (
+          <li key={a.id}>
+            <strong>{a.product_name}</strong> · <Estrelas nota={a.rating} /> {a.title && <strong>{a.title}</strong>}
+            {a.comment && <p>{a.comment}</p>}
+            <small>
+              {a.author} · pedido #{a.order} · {new Date(a.created_at).toLocaleDateString('pt-BR')}
+            </small>
+            <label className="resposta">
+              Resposta pública da loja (opcional)
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={respostas[a.id] ?? a.store_reply}
+                onChange={(e) => setRespostas({ ...respostas, [a.id]: e.target.value })}
+              />
+            </label>
+            <div className="acoes">
+              <button type="button" onClick={() => moderar(a, 'approved')}>
+                {a.status === 'approved' ? 'Salvar resposta' : 'Publicar'}
+              </button>
+              {a.status !== 'rejected' && (
+                <button type="button" className="secundario" onClick={() => moderar(a, 'rejected')}>
+                  Recusar
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
